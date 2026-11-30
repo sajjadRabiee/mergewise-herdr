@@ -1,0 +1,14 @@
+{
+  "place": "none",
+  "title": "mergewise",
+  "overlay": { "kind": "window", "width": 460, "height": 0.7 },
+  "palette": [
+    { "title": "mergewise: Show panel", "command": "mod.open", "args": { "name": "mergewise" }, "group": "mergewise", "words": "review mr pr queue" },
+    { "title": "mergewise: Check now", "command": "mergewise.check-now", "group": "mergewise", "words": "tick poll" },
+    { "title": "mergewise: Review now (selected)", "command": "mergewise.review-now", "group": "mergewise", "words": "review mr pr" },
+    { "title": "mergewise: Open dashboard", "command": "mergewise.open-dashboard", "group": "mergewise", "words": "browser web" },
+    { "title": "mergewise: Open review log", "command": "mergewise.open-log", "group": "mergewise", "words": "log output" },
+    { "title": "mergewise: Focus running review", "command": "mergewise.focus-review", "group": "mergewise", "words": "terminal tab agent" },
+    { "title": "mergewise: Pause / Resume", "command": "mergewise.toggle-pause", "group": "mergewise", "words": "stop start" }
+  ]
+}
