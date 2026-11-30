@@ -70,7 +70,10 @@ export function openEventStream({ net, baseUrl, token, onEvent, onOpen = () => {
           buffer += text;
           head = splitResponseHead(buffer);
           const headBytes = head ? buffer.length - head.rest.length : buffer.length;
-          if (headBytes > MAX_HEAD_BYTES) throw new Error("mergewise mod: response head larger than 16 KiB");
+          if (headBytes > MAX_HEAD_BYTES) {
+            head = null; // not an answer we accept
+            throw new Error("mergewise mod: response head larger than 16 KiB");
+          }
           if (!head) continue;
           if (head.status !== 200) break;
           onOpen();
