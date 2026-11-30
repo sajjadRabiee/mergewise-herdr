@@ -12,6 +12,10 @@ the merge requests and pull requests you are asked to review. It shows, in a sma
 
 The mod talks to mergewise only through its HTTP API (`/api/v1`); it never sees your code-host tokens.
 
+![The mergewise panel in Herdr's dark theme, showing example data from the development stub](docs/screenshots/panel-dark.png)
+
+The panel draws with Herdr's theme colors, so it follows whichever theme, light or dark, your Herdr window uses.
+
 ## Requirements
 
 - The Herdr desktop app 0.1.18 or newer.
