@@ -18,21 +18,29 @@ The panel draws with Herdr's theme colors, so it follows whichever theme, light 
 
 ## Requirements
 
+- macOS or Linux. Windows is not supported: the mod reads mergewise's environment through `/bin/sh`, opens links
+  with `open` or `xdg-open`, and looks for the token where mergewise keeps it on macOS and Linux.
 - The Herdr desktop app 0.1.18 or newer.
 - mergewise running locally (`mergewise serve`), which writes the API token the mod reads.
 
 ## Install
 
 ```sh
-git clone <this repo> mergewise-herdr
-ln -s "$PWD/mergewise-herdr/mods/mergewise" ~/.config/herdr-app/mods/mergewise
-herdr-app check ~/.config/herdr-app/mods/mergewise
+git clone https://github.com/<your-github-user>/mergewise-herdr.git
+HERDR_MODS="${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods"   # where Herdr looks for mods
+mkdir -p "$HERDR_MODS"                                          # it does not exist before Herdr's first start
+ln -sfn "$PWD/mergewise-herdr/mods/mergewise" "$HERDR_MODS/mergewise"   # -f -n: replaces an earlier link
+herdr-app check "$HERDR_MODS/mergewise"
 ```
+
+`ln -sfn` replaces an existing link, but not a real folder: if `$HERDR_MODS/mergewise` is a copy from an earlier
+install, move it away first (`mv "$HERDR_MODS/mergewise" "$HERDR_MODS/mergewise.old"`), or `ln` puts the new link
+inside it and Herdr keeps loading the old copy.
 
 The mod declares `"place": "none"`, so installing it changes nothing in your layout. Open it from the command
 palette with **mergewise: Show panel**; run the same entry again to close it.
 
-Uninstall by removing the symlink: `rm ~/.config/herdr-app/mods/mergewise`.
+Uninstall by removing the link: `rm "$HERDR_MODS/mergewise"`.
 
 ## Palette
 
@@ -44,7 +52,7 @@ Uninstall by removing the symlink: `rm ~/.config/herdr-app/mods/mergewise`.
 | mergewise: Review changes (selected) | Reviews only what changed since the selected item's last review. Rows with new commits since their review show a **new changes** marker and a **Review changes** button. |
 | mergewise: Open dashboard | Opens the mergewise dashboard in your browser. |
 | mergewise: Open review log | Shows the running review's log, or the newest review's. |
-| mergewise: Focus running review | Focuses the Herdr terminal the running review runs in. |
+| mergewise: Focus running review | Shows the Herdr terminal the running review runs in: in its pane if it has one, else in Herdr's peek. |
 | mergewise: Pause / Resume | Stops or restarts new checks (a running review finishes). |
 
 Every entry except **Show panel** is handled by the panel, so it works while the panel is open. When it is
@@ -93,7 +101,7 @@ ignores it); any key you leave out keeps its default.
 | `dashboard_url` | `null` | Overrides the dashboard URL mergewise reports. With neither, the Dashboard button is hidden. |
 | `poll_s` | `60` | Seconds between safety refreshes (15 to 600). |
 
-Example, for the development stub on another port:
+Example, for the development stub on another port (see Development for the token file):
 
 ```json
 { "api_base_url": "http://127.0.0.1:8777/api/v1", "token_file": "~/tmp/dev-token" }
@@ -113,10 +121,17 @@ seconds as a safety net. Both stop while the Herdr window is hidden and resume w
 
 ## Development
 
+Tests need Node 21 or newer.
+
 ```sh
 npm test                                     # node --test on the pure modules
 (cd <mergewise checkout> && uv run mergewise dev-stub --port 8777)   # any bearer token works
+mkdir -p ~/tmp && printf 'dev-token\n' > ~/tmp/dev-token               # the stub takes any token; the mod needs a file
 ```
+
+Then point the mod at the stub with the `config.local.json` example above. The stub's `/events` sends its example
+stream once and closes, so the header shows **polling** between reconnects; against a real `mergewise serve` it
+shows **live**.
 
 - `config.js`, `api.js`, `viewmodel.js`, `sse.js` and `stream.js` hold all the logic and import nothing from
   Herdr, so Node runs their tests directly. `main.js` only wires them to Herdr.
