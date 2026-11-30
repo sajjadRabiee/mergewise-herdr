@@ -6,7 +6,7 @@ the merge requests and pull requests you are asked to review. It shows, in a sma
 - the service: running or paused, when it checks next, live or polling, and today's counts;
 - the review running now, with **Log** and **Focus** (jump to its Herdr terminal when it runs in one);
 - the queue: open MRs/PRs waiting for review, their status and settle countdown; select one to **Open** it or
-  **Review now**;
+  review it in full; items with new commits since their last review offer **Review changes**;
 - recent reviews and their verdicts (click one for its log);
 - connections whose last check failed.
 
@@ -40,7 +40,8 @@ Uninstall by removing the symlink: `rm ~/.config/herdr-app/mods/mergewise`.
 |---|---|
 | mergewise: Show panel | Opens or closes the panel window. |
 | mergewise: Check now | Asks the service to check the code hosts now. |
-| mergewise: Review now (selected) | Reviews the queue item selected in the panel at the next check, skipping the settle wait. |
+| mergewise: Review now (selected) | Fully reviews the queue item selected in the panel at the next check, skipping the settle wait. The button reads **Full review** once the item has been reviewed before. |
+| mergewise: Review changes (selected) | Reviews only what changed since the selected item's last review. Rows with new commits since their review show a **new changes** marker and a **Review changes** button. |
 | mergewise: Open dashboard | Opens the mergewise dashboard in your browser. |
 | mergewise: Open review log | Shows the running review's log, or the newest review's. |
 | mergewise: Focus running review | Focuses the Herdr terminal the running review runs in. |

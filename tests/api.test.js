@@ -26,6 +26,7 @@ test("review-now posts for the selected change request", () => {
     kind: "request",
     method: "POST",
     path: "/change-requests/gh-2%3Aacme%2Fcli%3A7/review-now",
+    body: { scope: "full" },
     done: "Review requested for acme/cli#7",
   });
 });

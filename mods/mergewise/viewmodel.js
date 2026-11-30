@@ -112,6 +112,11 @@ function queueRow(row, now, selectedRef) {
     detail,
     draft: row.draft,
     selected: row.ref === selectedRef,
+    // Review changes (core 6fc3a50): absent fields (an older core) read as never reviewed, unchanged.
+    changed: row.changed_since_review === true,
+    marker: row.changed_since_review === true ? "new changes" : null,
+    reviewedBefore: row.last_reviewed_head != null,
+    reviewNowLabel: row.last_reviewed_head != null ? "Full review" : "Review now",
   };
 }
 

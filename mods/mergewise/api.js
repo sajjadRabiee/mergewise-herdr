@@ -41,15 +41,23 @@ export function planAction(action, { state, selectedRef, config }) {
       return url ? { kind: "open", url } : error("mergewise reports no dashboard URL; set dashboard_url in the mod config");
     }
   }
-  const known = ["review-now", "toggle-pause", "open-log", "focus-review"];
+  const known = ["review-now", "review-changes", "toggle-pause", "open-log", "focus-review"];
   if (!known.includes(action)) return error(`Unknown action ${action}`);
   if (!state) return error("No state from mergewise yet");
 
   switch (action) {
-    case "review-now": {
+    case "review-now":
+    case "review-changes": {
       const row = selectedRef ? state.queue.find((r) => r.ref === selectedRef) : null;
       if (!row) return error("Select a change request in the mergewise panel first");
-      return post(`/change-requests/${refSegment(row.ref)}/review-now`, `Review requested for ${row.display_ref}`);
+      const path = `/change-requests/${refSegment(row.ref)}/review-now`;
+      if (action === "review-changes") {
+        if (row.changed_since_review !== true) return error(`No new changes in ${row.display_ref} since its last review`);
+        return post(path, `Review of new changes requested for ${row.display_ref}`, { scope: "changes" });
+      }
+      // Always explicit: without a body the service picks `changes` for a row reviewed before.
+      const what = row.last_reviewed_head != null ? "Full review" : "Review";
+      return post(path, `${what} requested for ${row.display_ref}`, { scope: "full" });
     }
     case "toggle-pause":
       return state.service.paused

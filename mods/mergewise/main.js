@@ -282,7 +282,10 @@ export default class Mergewise extends View {
         .text_size(11.5)
         .text_color(t.foreground)
         .hover((s) => s.bg(t.hover))
-        .on_click(onClick)
+        .on_click((e, cx) => {
+          cx.stop_propagation(); // a button inside a row must not also toggle the row
+          return onClick(e, cx);
+        })
         .child(label),
     );
   }
@@ -369,7 +372,20 @@ export default class Mergewise extends View {
             .items_center()
             .child(div().text_size(11).text_color(tone).flex_none().w(64).child(row.statusLabel))
             .child(div().font_semibold().text_color(t.foreground).flex_none().child(row.displayRef))
-            .child(div().text_color(t.muted).truncate().min_w(0).flex_1().child(row.draft ? `Draft: ${row.title}` : row.title)),
+            .child(div().text_color(t.muted).truncate().min_w(0).flex_1().child(row.draft ? `Draft: ${row.title}` : row.title))
+            .when(Boolean(row.marker), (el) =>
+              el.child(
+                div()
+                  .flex_none()
+                  .px(6)
+                  .rounded(4)
+                  .border(1)
+                  .border_color(t.accent)
+                  .text_size(10.5)
+                  .text_color(t.accent)
+                  .child(row.marker),
+              ),
+            ),
         )
         .child(
           h_flex()
@@ -380,10 +396,17 @@ export default class Mergewise extends View {
             .text_color(t.dim)
             .child(div().child(row.detail ? `${row.author} · ${row.detail}` : row.author))
             .child(div().flex_1())
+            .when(row.selected, (el) => el.child(this.button(t, `q-${i}-open`, "Open", () => openUrl(row.webUrl))))
+            .when(row.changed, (el) =>
+              el.child(
+                this.button(t, `q-${i}-changes`, "Review changes", (_e, cx) => {
+                  this.selectedRef = row.ref;
+                  return this.act("review-changes", cx);
+                }),
+              ),
+            )
             .when(row.selected, (el) =>
-              el
-                .child(this.button(t, `q-${i}-open`, "Open", () => openUrl(row.webUrl)))
-                .child(this.button(t, `q-${i}-review`, "Review now", (_e, cx) => this.act("review-now", cx))),
+              el.child(this.button(t, `q-${i}-review`, row.reviewNowLabel, (_e, cx) => this.act("review-now", cx))),
             ),
         ),
     );
