@@ -1,0 +1,122 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  createSseParser,
+  splitResponseHead,
+  createChunkDecoder,
+  eventsRequest,
+  parseBaseUrl,
+  nextBackoff,
+  bytesToBinary,
+} from "../mods/mergewise/sse.js";
+
+// The /events example from openapi.yaml.
+const EXAMPLE = `event: state-changed
+data: {}
+
+event: review-started
+data: {"review_id": 42, "refs": ["gl-1:acme/api:12", "gl-1:acme/web:31"]}
+
+event: tick
+data: {"at": "2026-11-30T10:00:04Z", "seen": 4, "due": 0}
+
+event: review-finished
+data: {"review_id": 42, "status": "done", "verdict": "none"}
+`;
+// openapi.yaml's literal block drops the stream's final blank line; a real stream ends each event with one.
+const STREAM = EXAMPLE + "\n";
+
+const feedAll = (parser, text, size) => {
+  const out = [];
+  for (let i = 0; i < text.length; i += size) out.push(...parser.feed(text.slice(i, i + size)));
+  return out;
+};
+
+test("parses the contract example fed in small chunks", () => {
+  const events = feedAll(createSseParser(), STREAM, 7);
+  assert.deepEqual(events.map((e) => e.event), ["state-changed", "review-started", "tick", "review-finished"]);
+  assert.deepEqual(events[1], {
+    event: "review-started",
+    data: { review_id: 42, refs: ["gl-1:acme/api:12", "gl-1:acme/web:31"] },
+  });
+});
+
+test("CRLF line endings, even split between chunks, parse the same", () => {
+  const crlf = STREAM.replaceAll("\n", "\r\n");
+  for (const size of [1, 2, 5]) {
+    assert.equal(feedAll(createSseParser(), crlf, size).length, 4, `chunk size ${size}`);
+  }
+});
+
+test("an unterminated last event is not emitted (SSE spec), as in the raw contract example", () => {
+  assert.equal(createSseParser().feed(EXAMPLE).length, 3);
+});
+
+test("UTF-8 data split across chunks decodes once complete", () => {
+  const bytes = new TextEncoder().encode('data: {"title": "Café ✓"}\n\n');
+  const p = createSseParser();
+  const out = [];
+  for (const b of bytes) out.push(...p.feed(bytesToBinary(new Uint8Array([b]))));
+  assert.deepEqual(out, [{ event: "message", data: { title: "Café ✓" } }]);
+});
+
+test("comments are ignored and multi-line data is joined", () => {
+  const p = createSseParser();
+  assert.deepEqual(p.feed(": ping\n\n"), []);
+  assert.deepEqual(p.feed("data: a\ndata: b\n\n"), [{ event: "message", data: "a\nb" }]);
+});
+
+test("an event is not emitted before its blank line", () => {
+  const p = createSseParser();
+  assert.deepEqual(p.feed("event: tick\ndata: {}\n"), []);
+  assert.deepEqual(p.feed("\n"), [{ event: "tick", data: {} }]);
+});
+
+test("splitResponseHead waits for the whole head", () => {
+  assert.equal(splitResponseHead("HTTP/1.0 200 OK\r\nContent-Type: text/event-stream\r\n"), null);
+  assert.deepEqual(splitResponseHead("HTTP/1.0 200 OK\r\nContent-Type: text/event-stream\r\n\r\nevent: tick\n"), {
+    status: 200,
+    chunked: false,
+    rest: "event: tick\n",
+  });
+  assert.equal(splitResponseHead("HTTP/1.1 200 OK\r\ntransfer-encoding: Chunked\r\n\r\n").chunked, true);
+  assert.equal(splitResponseHead("HTTP/1.1 401 Unauthorized\r\n\r\n{}").status, 401);
+});
+
+test("the chunk decoder joins chunks split anywhere", () => {
+  const d = createChunkDecoder();
+  const raw = "5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n";
+  const half = 9;
+  assert.equal(d.feed(raw.slice(0, half)) + d.feed(raw.slice(half)), "hello world");
+});
+
+test("eventsRequest is a well-formed HTTP/1.1 GET with the bearer token and Host", () => {
+  const req = eventsRequest({ host: "127.0.0.1", port: 8777, path: "/api/v1/events", token: "t" });
+  assert.ok(req.startsWith("GET /api/v1/events HTTP/1.1\r\n"));
+  assert.ok(req.includes("Host: 127.0.0.1:8777\r\n"));
+  assert.ok(req.includes("Authorization: Bearer t\r\n"));
+  assert.ok(req.includes("Accept: text/event-stream\r\n"));
+  assert.ok(req.endsWith("\r\n\r\n"));
+});
+
+test("parseBaseUrl", () => {
+  assert.deepEqual(parseBaseUrl("http://127.0.0.1:8777/api/v1"), { host: "127.0.0.1", port: 8777, basePath: "/api/v1" });
+  assert.deepEqual(parseBaseUrl("http://localhost/api/v1/"), { host: "localhost", port: 80, basePath: "/api/v1" });
+  assert.throws(() => parseBaseUrl("https://127.0.0.1:8766/api/v1"));
+});
+
+test("nextBackoff doubles from 5 s up to 60 s", () => {
+  assert.equal(nextBackoff(null), 5000);
+  assert.equal(nextBackoff(5000), 10000);
+  assert.equal(nextBackoff(40000), 60000);
+  assert.equal(nextBackoff(60000), 60000);
+});
+
+test("the chunk decoder survives one byte at a time and multi-digit hex sizes", () => {
+  const payload = "x".repeat(26) + "\nevent: tick\n";
+  const raw = `1a\r\n${payload.slice(0, 26)}\r\nd\r\n${payload.slice(26)}\r\n0\r\n\r\n`;
+  const d = createChunkDecoder();
+  let out = "";
+  for (const ch of raw) out += d.feed(ch);
+  assert.equal(out, payload);
+});
