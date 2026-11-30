@@ -10,18 +10,25 @@ export const DEFAULTS = Object.freeze({
 
 const KEYS = Object.keys(DEFAULTS);
 
+/** What each key accepts; anything else keeps the earlier value. */
+const VALID = {
+  api_base_url: (v) => typeof v === "string" && v.length > 0,
+  token_file: (v) => v === null || (typeof v === "string" && v.length > 0),
+  dashboard_url: (v) => v === null || (typeof v === "string" && v.length > 0),
+  poll_s: (v) => typeof v === "number" && Number.isFinite(v),
+};
+
 /** Merges config layers left to right; later layers win. Unknown keys and undefined values are ignored. */
 export function mergeConfig(...layers) {
   const out = { ...DEFAULTS };
   for (const layer of layers) {
     if (!layer || typeof layer !== "object") continue;
     for (const key of KEYS) {
-      if (layer[key] !== undefined) out[key] = layer[key];
+      if (layer[key] !== undefined && VALID[key](layer[key])) out[key] = layer[key];
     }
   }
-  if (typeof out.api_base_url === "string") out.api_base_url = out.api_base_url.replace(/\/+$/, "");
-  const poll = Number(out.poll_s);
-  out.poll_s = Math.min(600, Math.max(15, Number.isFinite(poll) ? poll : DEFAULTS.poll_s));
+  out.api_base_url = out.api_base_url.replace(/\/+$/, "");
+  out.poll_s = Math.min(600, Math.max(15, out.poll_s));
   return out;
 }
 

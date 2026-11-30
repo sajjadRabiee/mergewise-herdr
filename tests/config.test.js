@@ -57,3 +57,9 @@ test("resolveTokenFile: config wins, then MERGEWISE_HOME, then XDG_CONFIG_HOME, 
   );
   assert.equal(resolveTokenFile(mergeConfig(), {}, home), "/home/alice/.config/mergewise/api-token");
 });
+
+test("values of the wrong type fall back to the defaults", () => {
+  const c = mergeConfig({ token_file: 5, api_base_url: ["x"], dashboard_url: {}, poll_s: "fast" });
+  assert.deepEqual(c, DEFAULTS);
+  assert.equal(mergeConfig({ token_file: "~/t", dashboard_url: "http://localhost:5173" }).token_file, "~/t");
+});

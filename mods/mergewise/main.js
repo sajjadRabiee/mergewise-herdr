@@ -88,7 +88,17 @@ export default class Mergewise extends View {
     });
   }
 
+  /** Loads config and token and builds the client. Never throws: failures become `this.error`. */
   async connect() {
+    try {
+      await this.connectOnce();
+    } catch (e) {
+      this.client = null;
+      this.error = { code: "error", message: `mergewise mod: ${e?.message ?? e}` };
+    }
+  }
+
+  async connectOnce() {
     this.config = await loadConfig(props());
     this.tokenFile = resolveTokenFile(this.config, await readEnv(), home());
     const token = readToken(await readTextFile(this.tokenFile).catch(() => null));
@@ -109,21 +119,24 @@ export default class Mergewise extends View {
     }
     this.busy = true;
     cx.spawn(async (cx) => {
-      do {
-        this.again = false;
-        if (!this.client) await this.connect();
-        if (this.client) {
-          try {
-            this.state = await this.client.get("/state");
-            this.error = null;
-          } catch (e) {
-            this.error = e instanceof ApiError ? { code: e.code, message: e.message } : { code: "error", message: String(e) };
-            if (e.code === "unauthorized") this.client = null; // re-read the token next time
+      try {
+        do {
+          this.again = false;
+          if (!this.client) await this.connect();
+          if (this.client) {
+            try {
+              this.state = await this.client.get("/state");
+              this.error = null;
+            } catch (e) {
+              this.error = e instanceof ApiError ? { code: e.code, message: e.message } : { code: "error", message: String(e) };
+              if (e.code === "unauthorized") this.client = null; // re-read the token next time
+            }
           }
-        }
-        cx.notify();
-      } while (this.again);
-      this.busy = false;
+          cx.notify();
+        } while (this.again);
+      } finally {
+        this.busy = false;
+      }
     });
   }
 
