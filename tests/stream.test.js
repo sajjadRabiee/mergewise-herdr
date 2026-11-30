@@ -97,7 +97,8 @@ test("a connect that never answers times out", { timeout: 2000 }, async () => {
   const net = { connect: never };
   const waits = [];
   const sleep = (ms) => (waits.push(ms), Promise.resolve());
-  const s = openEventStream({ net, sleep, baseUrl: "http://127.0.0.1:8777/api/v1", token: "t", onEvent: () => {} });
+  // A fixed clock: the connect wait is the whole 5 s head deadline (M2), whatever the real time.
+  const s = openEventStream({ net, sleep, now: () => 0, baseUrl: "http://127.0.0.1:8777/api/v1", token: "t", onEvent: () => {} });
   const result = await s.done;
   assert.equal(result.status, 0);
   assert.match(String(result.error), /timed out/);
