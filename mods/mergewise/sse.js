@@ -12,25 +12,28 @@ export function bytesToBinary(bytes) {
   return out;
 }
 
-/** Decodes a binary string holding UTF-8 bytes. Invalid sequences become U+FFFD. */
+/** Decodes a binary string holding UTF-8 bytes. Invalid or out-of-range sequences become U+FFFD; never throws. */
 export function utf8FromBinary(s) {
   let out = "";
   for (let i = 0; i < s.length; ) {
     const b = s.charCodeAt(i);
-    const n = b < 0x80 ? 0 : b >= 0xf0 && b < 0xf8 ? 3 : b >= 0xe0 ? 2 : b >= 0xc0 ? 1 : -1;
-    if (n < 0 || i + n >= s.length + (n ? 0 : 1)) {
-      out += n === 0 ? s[i] : "�";
+    if (b < 0x80) {
+      out += s[i];
       i += 1;
       continue;
     }
-    let cp = n === 0 ? b : b & (0x3f >> n);
-    let ok = true;
-    for (let k = 1; k <= n; k++) {
+    // Valid lead bytes only: C2..DF (2 bytes), E0..EF (3), F0..F4 (4).
+    const n = b >= 0xc2 && b <= 0xdf ? 1 : b >= 0xe0 && b <= 0xef ? 2 : b >= 0xf0 && b <= 0xf4 ? 3 : -1;
+    let cp = n > 0 ? b & (0x3f >> n) : 0;
+    let ok = n > 0 && i + n < s.length;
+    for (let k = 1; ok && k <= n; k++) {
       const c = s.charCodeAt(i + k);
       if ((c & 0xc0) !== 0x80) ok = false;
       cp = (cp << 6) | (c & 0x3f);
     }
-    out += ok ? String.fromCodePoint(cp) : "�";
+    const min = [0, 0x80, 0x800, 0x10000][n] ?? Infinity;
+    ok = ok && cp >= min && cp <= 0x10ffff && !(cp >= 0xd800 && cp <= 0xdfff);
+    out += ok ? String.fromCodePoint(cp) : "\ufffd";
     i += ok ? n + 1 : 1;
   }
   return out;

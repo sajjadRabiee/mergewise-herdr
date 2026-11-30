@@ -151,3 +151,20 @@ test("M2: a chunk-size line longer than 16 bytes ends the stream", () => {
   const d = createChunkDecoder();
   assert.throws(() => d.feed("f".repeat(20)), /chunk size/);
 });
+
+// ---- L1: malformed UTF-8 never throws ----
+
+test("L1: bytes beyond U+10FFFF or invalid lead bytes decode to U+FFFD instead of throwing", async () => {
+  const { utf8FromBinary } = await import("../mods/mergewise/sse.js");
+  assert.doesNotThrow(() => utf8FromBinary("\xf7\xbf\xbf\xbf"));
+  assert.ok(utf8FromBinary("\xf7\xbf\xbf\xbf").startsWith("�"));
+  assert.ok(utf8FromBinary("\xf4\x90\x80\x80").startsWith("�")); // U+110000
+  assert.equal(utf8FromBinary("\xff"), "�");
+  assert.equal(utf8FromBinary("\xf0\x9f\x98\x80"), "😀");
+  assert.equal(utf8FromBinary("caf\xc3\xa9"), "café");
+});
+
+test("L1: a malformed byte in event data does not kill the parser", () => {
+  const p = createSseParser();
+  assert.doesNotThrow(() => p.feed('data: {"t": "\xf7\xbf\xbf\xbf"}\n\n'));
+});
