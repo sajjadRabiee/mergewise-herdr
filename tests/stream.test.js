@@ -166,3 +166,37 @@ test("L2: a bad chunk size ends the stream with an error, so it reconnects", { t
   assert.equal(result.events, 0);
   assert.match(String(result.error), /chunk size/);
 });
+
+// ---- L4: a stale stream ending must not touch the state of a newer one ----
+
+test("L4: an old stream that ends after a newer one started changes nothing", async () => {
+  const { streamEndPlan } = await import("../mods/mergewise/stream.js");
+  assert.deepEqual(streamEndPlan({ isCurrent: false, newerRunning: true, sleeping: false, ended: false }), {
+    clearLive: false,
+    refresh: false,
+    reconnect: false,
+  });
+});
+
+test("L4: the current stream ending clears live, refreshes and reconnects", async () => {
+  const { streamEndPlan } = await import("../mods/mergewise/stream.js");
+  assert.deepEqual(streamEndPlan({ isCurrent: true, newerRunning: false, sleeping: false, ended: false }), {
+    clearLive: true,
+    refresh: true,
+    reconnect: true,
+  });
+});
+
+test("L4: a stream stopped for a hidden window clears live but fetches nothing while hidden", async () => {
+  const { streamEndPlan } = await import("../mods/mergewise/stream.js");
+  assert.deepEqual(streamEndPlan({ isCurrent: false, newerRunning: false, sleeping: true, ended: false }), {
+    clearLive: true,
+    refresh: false,
+    reconnect: false,
+  });
+  assert.deepEqual(streamEndPlan({ isCurrent: true, newerRunning: false, sleeping: false, ended: true }), {
+    clearLive: true,
+    refresh: false,
+    reconnect: false,
+  });
+});

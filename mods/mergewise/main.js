@@ -24,7 +24,7 @@ import { checkBaseUrl, mergeConfig, once, parseConfigText, propsLayer, resolveTo
 import { ApiError, createClient, focusCommand, isUsableToken, openerCommand, planAction, readToken } from "./api.js";
 import { keepSelection, toViewModel } from "./viewmodel.js";
 import { nextReconnectDelay } from "./sse.js";
-import { openEventStream } from "./stream.js";
+import { openEventStream, streamEndPlan } from "./stream.js";
 
 const MOD_DIR = () => `${appHome()}/mods/mergewise`;
 const MONO = () => settings().font_family ?? "JetBrains Mono";
@@ -194,12 +194,16 @@ export default class Mergewise extends View {
       });
       this.stream = stream;
       const result = await stream.done;
-      if (this.stream === stream) this.stream = null;
-      this.live = false;
-      if (this.ended) return;
-      if (result.status === 401) this.client = null;
-      this.refresh(cx); // catch anything the stream did not deliver
-      this.scheduleStream(cx, result);
+      const isCurrent = this.stream === stream;
+      if (isCurrent) this.stream = null;
+      const plan = streamEndPlan({ isCurrent, newerRunning: this.stream !== null, sleeping: this.sleeping, ended: this.ended });
+      if (plan.clearLive) this.live = false;
+      if (plan.refresh) {
+        if (result.status === 401) this.client = null;
+        this.refresh(cx); // catch anything the stream did not deliver
+      }
+      if (plan.reconnect) this.scheduleStream(cx, result);
+      cx.notify();
     });
   }
 

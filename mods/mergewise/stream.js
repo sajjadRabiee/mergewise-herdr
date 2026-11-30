@@ -105,3 +105,14 @@ export function openEventStream({ net, baseUrl, token, onEvent, onOpen = () => {
     },
   };
 }
+
+/**
+ * What the panel does when a stream ends. A stream that is no longer the current one while a newer one runs
+ * (the window was hidden and shown again before the old read gave up) must not touch `live` or start work.
+ * While hidden or after close, clear `live` but fetch nothing.
+ */
+export function streamEndPlan({ isCurrent, newerRunning, sleeping, ended }) {
+  if (!isCurrent && newerRunning) return { clearLive: false, refresh: false, reconnect: false };
+  const active = !sleeping && !ended;
+  return { clearLive: true, refresh: active, reconnect: active };
+}
