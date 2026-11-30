@@ -1,0 +1,8 @@
+# Written by Herdr into every mod folder it loads; never commit them.
+mods/mergewise/gpui-kit.d.ts
+mods/mergewise/jsconfig.json
+# Personal overrides (port, token file, dashboard URL).
+mods/mergewise/config.local.json
+node_modules/
+.DS_Store
+*.png

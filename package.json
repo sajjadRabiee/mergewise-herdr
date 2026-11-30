@@ -1,0 +1,11 @@
+{
+  "name": "mergewise-herdr",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A Herdr desktop app mod for mergewise.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/"
+  }
+}
