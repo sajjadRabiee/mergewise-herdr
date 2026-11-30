@@ -19,9 +19,9 @@ import {
   theme,
   window,
 } from "herdr";
-import { mergeConfig, parseConfigText, resolveTokenFile } from "./config.js";
+import { mergeConfig, once, parseConfigText, resolveTokenFile } from "./config.js";
 import { ApiError, createClient, planAction, readToken } from "./api.js";
-import { toViewModel } from "./viewmodel.js";
+import { keepSelection, toViewModel } from "./viewmodel.js";
 import { nextBackoff } from "./sse.js";
 import { openEventStream } from "./stream.js";
 
@@ -77,6 +77,7 @@ export default class Mergewise extends View {
     this.backoff = null;
     this.retry = null;
     this.ended = false;
+    this.env = once(readEnv); // the app's environment does not change: probe it once per copy
     if (checking()) return;
     cx.spawn(async (cx) => {
       await this.connect();
@@ -100,7 +101,7 @@ export default class Mergewise extends View {
 
   async connectOnce() {
     this.config = await loadConfig(props());
-    this.tokenFile = resolveTokenFile(this.config, await readEnv(), home());
+    this.tokenFile = resolveTokenFile(this.config, await this.env(), home());
     const token = readToken(await readTextFile(this.tokenFile).catch(() => null));
     this.token = token;
     if (!token) {
@@ -126,6 +127,7 @@ export default class Mergewise extends View {
           if (this.client) {
             try {
               this.state = await this.client.get("/state");
+              this.selectedRef = keepSelection(this.selectedRef, this.state);
               this.error = null;
             } catch (e) {
               this.error = e instanceof ApiError ? { code: e.code, message: e.message } : { code: "error", message: String(e) };

@@ -136,6 +136,12 @@ function today(state) {
   return { text: `Today: ${parts.join(" · ")}`, failed: t.failed };
 }
 
+/** The selected queue item, or null once it has left the queue. Without state (offline) it is kept. */
+export function keepSelection(selectedRef, state) {
+  if (!selectedRef || !state) return selectedRef;
+  return state.queue.some((row) => row.ref === selectedRef) ? selectedRef : null;
+}
+
 /** Everything the panel shows. `opts`: {now (ms), selectedRef, error: {code, message} | null, config, tokenFile?}. */
 export function toViewModel(state, { now, selectedRef = null, error = null, config, tokenFile = null }) {
   return {

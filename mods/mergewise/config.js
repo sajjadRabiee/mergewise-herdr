@@ -62,3 +62,9 @@ export function resolveTokenFile(config, env, home) {
   if (env.XDG_CONFIG_HOME) return `${trimSlash(env.XDG_CONFIG_HOME)}/mergewise/api-token`;
   return `${trimSlash(home)}/.config/mergewise/api-token`;
 }
+
+/** Wraps an async function so it runs once; every later call gets the first call's promise. */
+export function once(fn) {
+  let promise = null;
+  return () => (promise ??= fn());
+}

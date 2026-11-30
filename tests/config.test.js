@@ -63,3 +63,16 @@ test("values of the wrong type fall back to the defaults", () => {
   assert.deepEqual(c, DEFAULTS);
   assert.equal(mergeConfig({ token_file: "~/t", dashboard_url: "http://localhost:5173" }).token_file, "~/t");
 });
+
+test("once: the env probe runs a single time however often the mod reconnects", async () => {
+  const { once } = await import("../mods/mergewise/config.js");
+  let calls = 0;
+  const probe = once(async () => {
+    calls += 1;
+    return { MERGEWISE_HOME: "/srv/mw" };
+  });
+  const [a, b] = await Promise.all([probe(), probe()]);
+  const c = await probe();
+  assert.equal(calls, 1);
+  assert.deepEqual([a, b, c], [{ MERGEWISE_HOME: "/srv/mw" }, { MERGEWISE_HOME: "/srv/mw" }, { MERGEWISE_HOME: "/srv/mw" }]);
+});

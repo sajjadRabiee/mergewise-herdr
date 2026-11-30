@@ -175,3 +175,14 @@ test("today's counts for the header, failures only when there are some", () => {
   assert.equal(vm(state).today, null);
   assert.equal(vm(null).today, null);
 });
+
+test("keepSelection drops a selection whose item left the queue", async () => {
+  const { keepSelection } = await import("../mods/mergewise/viewmodel.js");
+  const state = stateFixture();
+  assert.equal(keepSelection("gh-2:acme/cli:7", state), "gh-2:acme/cli:7");
+  state.queue = state.queue.filter((r) => r.ref !== "gh-2:acme/cli:7");
+  assert.equal(keepSelection("gh-2:acme/cli:7", state), null);
+  assert.equal(keepSelection(null, state), null);
+  // Without fresh state (offline), keep what the person chose.
+  assert.equal(keepSelection("gh-2:acme/cli:7", null), "gh-2:acme/cli:7");
+});
