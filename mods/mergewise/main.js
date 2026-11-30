@@ -497,6 +497,9 @@ export default class Mergewise extends View {
             el.child(div().truncate().min_w(0).text_color(vm.today.failed ? t.blocked : t.dim).child(vm.today.text)),
           ),
       )
+      .children(
+        vm.postingPaused.map((p) => div().id(`pp-${p.id}`).text_size(11.5).text_color(t[p.tone] ?? t.muted).truncate().child(p.text)),
+      )
       .when(Boolean(vm.banner), (el) => el.child(this.bannerEl(t, vm.banner)))
       .child(body);
   }

@@ -168,6 +168,12 @@ export function toViewModel(state, { now, selectedRef = null, error = null, conf
     connections: state
       ? state.connections.filter((c) => c.last_error).map((c) => ({ id: c.id, label: c.label, text: c.last_error, tone: "error" }))
       : [],
+    // Core 4bf71aa: a connection whose posting is paused (one muted line each, under the header).
+    postingPaused: state
+      ? state.connections
+          .filter((c) => c.paused_reason)
+          .map((c) => ({ id: c.id, text: `Posting paused on ${c.label}: ${c.paused_reason}`, tone: "muted" }))
+      : [],
     dashboardUrl: dashboardUrl(state, config),
     stale: Boolean(state && error),
     empty: { queue: "Nothing to review", reviews: "No reviews yet" },

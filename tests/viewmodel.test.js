@@ -193,3 +193,17 @@ test("an undone review reads Undone, muted", () => {
   const row = vm(state).reviews.find((r) => r.id === state.reviews[1].id);
   assert.deepEqual({ label: row.verdictLabel, tone: row.tone }, { label: "Undone", tone: "muted" });
 });
+
+test("a connection with paused_reason gets one muted 'Posting paused' line", () => {
+  const state = stateFixture();
+  state.connections[0].paused_reason = "write-token";
+  assert.deepEqual(vm(state).postingPaused, [{ id: "gl-1", text: "Posting paused on Work GitLab: write-token", tone: "muted" }]);
+});
+
+test("no paused_reason (or an older core without the field) shows no posting line", () => {
+  assert.deepEqual(vm(stateFixture()).postingPaused, []);
+  const state = stateFixture();
+  for (const c of state.connections) delete c.paused_reason;
+  assert.deepEqual(vm(state).postingPaused, []);
+  assert.deepEqual(vm(null).postingPaused, []);
+});
