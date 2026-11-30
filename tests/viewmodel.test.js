@@ -207,3 +207,19 @@ test("no paused_reason (or an older core without the field) shows no posting lin
   assert.deepEqual(vm(state).postingPaused, []);
   assert.deepEqual(vm(null).postingPaused, []);
 });
+
+// ---- L5: a /state of the wrong shape is refused, not rendered ----
+
+test("L5: isState accepts the contract example and refuses other JSON", async () => {
+  const { isState } = await import("../mods/mergewise/viewmodel.js");
+  assert.equal(isState(stateFixture()), true);
+  for (const bad of [{}, null, [], "ok", { service: {}, queue: [], reviews: [], connections: [] }, { ...stateFixture(), queue: {} }]) {
+    assert.equal(isState(bad), false, JSON.stringify(bad)?.slice(0, 40));
+  }
+});
+
+test("L5: a bad-state error gets a banner that points at the URL", () => {
+  const v = vm(null, { error: { code: "bad-state", message: "mergewise answered /state with an unexpected shape" } });
+  assert.equal(v.banner.text, "mergewise answered /state with an unexpected shape");
+  assert.equal(v.banner.hint, "Is api_base_url the mergewise service, and is it up to date?");
+});

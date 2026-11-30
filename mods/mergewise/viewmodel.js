@@ -69,6 +69,8 @@ function banner(error, tokenFile) {
         text: `The file at ${tokenFile ?? "the token path"} is not a mergewise API token`,
         hint: "A token is one line without spaces or control characters",
       };
+    case "bad-state":
+      return { tone: "error", text: error.message, hint: "Is api_base_url the mergewise service, and is it up to date?" };
     case "unreachable":
       return { tone: "error", text: error.message, hint: "Is `mergewise serve` running?" };
     case "unauthorized":
@@ -148,6 +150,20 @@ function today(state) {
   const parts = [`${t.reviewed} reviewed`, `${t.comments} comments`];
   if (t.failed) parts.push(`${t.failed} failed`);
   return { text: `Today: ${parts.join(" · ")}`, failed: t.failed };
+}
+
+/** True when `s` has the shape toViewModel reads (the State schema's required parts). */
+export function isState(s) {
+  return Boolean(
+    s &&
+      typeof s === "object" &&
+      s.service &&
+      typeof s.service === "object" &&
+      typeof s.service.paused === "boolean" &&
+      Array.isArray(s.queue) &&
+      Array.isArray(s.reviews) &&
+      Array.isArray(s.connections),
+  );
 }
 
 /** The selected queue item, or null once it has left the queue. Without state (offline) it is kept. */

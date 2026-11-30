@@ -22,7 +22,7 @@ import {
 } from "herdr";
 import { checkBaseUrl, mergeConfig, once, parseConfigText, propsLayer, resolveTokenFile } from "./config.js";
 import { ApiError, createClient, focusCommand, isUsableToken, openerCommand, planAction, readToken } from "./api.js";
-import { keepSelection, toViewModel } from "./viewmodel.js";
+import { isState, keepSelection, toViewModel } from "./viewmodel.js";
 import { nextReconnectDelay } from "./sse.js";
 import { openEventStream, streamEndPlan } from "./stream.js";
 
@@ -142,9 +142,15 @@ export default class Mergewise extends View {
           if (!this.client) await this.connect();
           if (this.client) {
             try {
-              this.state = await this.client.get("/state");
-              this.selectedRef = keepSelection(this.selectedRef, this.state);
-              this.error = null;
+              const state = await this.client.get("/state");
+              if (!isState(state)) {
+                // Keep the last good state; never render a shape toViewModel cannot read (L5).
+                this.error = { code: "bad-state", message: "mergewise answered /state with an unexpected shape" };
+              } else {
+                this.state = state;
+                this.selectedRef = keepSelection(this.selectedRef, this.state);
+                this.error = null;
+              }
             } catch (e) {
               this.error = e instanceof ApiError ? { code: e.code, message: e.message } : { code: "error", message: String(e) };
               if (e.code === "unauthorized") this.client = null; // re-read the token next time
