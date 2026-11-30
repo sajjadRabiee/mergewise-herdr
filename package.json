@@ -5,6 +5,9 @@
   "description": "A Herdr desktop app mod for mergewise.",
   "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": ">=21"
+  },
   "scripts": {
     "test": "node --test \"tests/*.test.js\""
   }
