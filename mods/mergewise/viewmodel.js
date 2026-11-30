@@ -40,6 +40,7 @@ const REVIEW_STATUS = {
   failed: ["Failed", "blocked"],
   stalled: ["Stalled", "blocked"],
   baseline: ["Baseline", "idle"],
+  undone: ["Undone", "muted"],
 };
 
 function reviewLabel(review) {

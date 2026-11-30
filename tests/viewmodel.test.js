@@ -186,3 +186,10 @@ test("keepSelection drops a selection whose item left the queue", async () => {
   // Without fresh state (offline), keep what the person chose.
   assert.equal(keepSelection("gh-2:acme/cli:7", null), "gh-2:acme/cli:7");
 });
+
+test("an undone review reads Undone, muted", () => {
+  const state = stateFixture();
+  state.reviews[1] = { ...state.reviews[1], status: "undone" };
+  const row = vm(state).reviews.find((r) => r.id === state.reviews[1].id);
+  assert.deepEqual({ label: row.verdictLabel, tone: row.tone }, { label: "Undone", tone: "muted" });
+});
