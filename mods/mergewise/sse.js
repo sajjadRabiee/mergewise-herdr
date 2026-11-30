@@ -179,6 +179,12 @@ export function parseBaseUrl(url) {
   return { host, port: m[2] ? Number(m[2]) : 80, basePath: (m[3] ?? "").replace(/\/+$/, "") };
 }
 
+/** The delay before reconnecting after a stream ended with `result` ({status, events}): a stream that opened
+ *  (200 head, heartbeats count) resets to 5 s; one that never opened keeps backing off. */
+export function nextReconnectDelay(prevMs, result) {
+  return result?.status === 200 ? nextBackoff(null) : nextBackoff(prevMs);
+}
+
 /** Reconnect delay: 5 s, doubling, at most 60 s. */
 export function nextBackoff(prevMs) {
   return prevMs == null ? 5000 : Math.min(60000, prevMs * 2);

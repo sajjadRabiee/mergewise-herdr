@@ -176,3 +176,19 @@ test("L2: a chunk size that is not hex throws", () => {
   assert.throws(() => createChunkDecoder().feed("-5\r\n"), /chunk size/);
   assert.equal(createChunkDecoder().feed("5;ext=1\r\nhello\r\n"), "hello");
 });
+
+// ---- L3: a stream that opened resets the backoff, even if it carried only heartbeats ----
+
+test("L3: after a stream that got a 200 head, reconnect in 5 s however long the backoff had grown", async () => {
+  const { nextReconnectDelay } = await import("../mods/mergewise/sse.js");
+  assert.equal(nextReconnectDelay(40000, { status: 200, events: 0 }), 5000);
+  assert.equal(nextReconnectDelay(null, { status: 200, events: 3 }), 5000);
+});
+
+test("L3: a stream that never opened keeps backing off", async () => {
+  const { nextReconnectDelay } = await import("../mods/mergewise/sse.js");
+  assert.equal(nextReconnectDelay(null, { status: 0, events: 0 }), 5000);
+  assert.equal(nextReconnectDelay(10000, { status: 0, events: 0 }), 20000);
+  assert.equal(nextReconnectDelay(10000, { status: 401, events: 0 }), 20000);
+  assert.equal(nextReconnectDelay(60000, { status: 0, events: 0 }), 60000);
+});

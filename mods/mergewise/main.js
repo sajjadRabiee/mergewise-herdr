@@ -23,7 +23,7 @@ import {
 import { checkBaseUrl, mergeConfig, once, parseConfigText, propsLayer, resolveTokenFile } from "./config.js";
 import { ApiError, createClient, focusCommand, isUsableToken, openerCommand, planAction, readToken } from "./api.js";
 import { keepSelection, toViewModel } from "./viewmodel.js";
-import { nextBackoff } from "./sse.js";
+import { nextReconnectDelay } from "./sse.js";
 import { openEventStream } from "./stream.js";
 
 const MOD_DIR = () => `${appHome()}/mods/mergewise`;
@@ -180,7 +180,7 @@ export default class Mergewise extends View {
     if (this.stream || this.retry || this.ended || this.sleeping) return;
     cx.spawn(async (cx) => {
       if (!this.client) await this.connect();
-      if (!this.client || this.ended || this.sleeping) return this.scheduleStream(cx, false);
+      if (!this.client || this.ended || this.sleeping) return this.scheduleStream(cx, { status: 0, events: 0 });
       const stream = openEventStream({
         net,
         baseUrl: this.config.api_base_url,
@@ -199,14 +199,14 @@ export default class Mergewise extends View {
       if (this.ended) return;
       if (result.status === 401) this.client = null;
       this.refresh(cx); // catch anything the stream did not deliver
-      this.scheduleStream(cx, result.events > 0);
+      this.scheduleStream(cx, result);
     });
   }
 
-  /** Reconnects after 5 s, doubling up to 60 s while connections deliver nothing. */
-  scheduleStream(cx, delivered) {
+  /** Reconnects after 5 s, doubling up to 60 s while the stream fails to open (see nextReconnectDelay). */
+  scheduleStream(cx, result) {
     if (this.ended || this.sleeping) return;
-    this.backoff = delivered ? nextBackoff(null) : nextBackoff(this.backoff);
+    this.backoff = nextReconnectDelay(this.backoff, result);
     this.retry = cx.timer.after(this.backoff, (cx) => {
       this.retry = null;
       this.startStream(cx);
