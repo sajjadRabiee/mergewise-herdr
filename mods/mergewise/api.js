@@ -109,11 +109,30 @@ export function planAction(action, { state, selectedRef, config }) {
   }
 }
 
-/** A small client for `/api/v1`. `fetch` is Herdr's (or a fake): `{status, ok, text()}`. */
-export function createClient({ baseUrl, token, fetch }) {
+/** How long one request (answer and body) may take. */
+export const REQUEST_TIMEOUT_MS = 10_000;
+
+/**
+ * A small client for `/api/v1`. `fetch` is Herdr's (or a fake): `{status, ok, text()}`. `sleep(ms) -> Promise`
+ * bounds every request at REQUEST_TIMEOUT_MS (the runtime has no setTimeout or AbortController guarantee);
+ * without it nothing times out.
+ */
+export function createClient({ baseUrl, token, fetch, sleep = null }) {
   const refused = checkBaseUrl(baseUrl);
   if (refused) throw new Error(refused);
-  async function send(method, path, body) {
+  const timedOut = () => new ApiError(0, "timeout", `mergewise did not answer within ${REQUEST_TIMEOUT_MS / 1000} s`);
+  function send(method, path, body) {
+    const request = sendOnce(method, path, body);
+    if (!sleep) return request;
+    return Promise.race([
+      request,
+      sleep(REQUEST_TIMEOUT_MS).then(() => {
+        throw timedOut();
+      }),
+    ]);
+  }
+
+  async function sendOnce(method, path, body) {
     const headers = { Authorization: `Bearer ${token}`, Accept: "application/json" };
     const options = { method, headers };
     if (body !== undefined) {

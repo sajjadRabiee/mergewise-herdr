@@ -80,8 +80,11 @@ export default class Mergewise extends View {
     this.retry = null;
     this.ended = false;
     this.env = once(readEnv); // the app's environment does not change: probe it once per copy
+    this.sleep = null;
     if (checking()) return;
     cx.spawn(async (cx) => {
+      // An async cx may be held across awaits; its timers belong to this copy (see AsyncContext).
+      this.sleep = (ms) => new Promise((resolve) => cx.timer.after(ms, () => resolve()));
       await this.connect();
       if (this.isLog) return this.loadLog(cx);
       this.refresh(cx);
@@ -121,7 +124,8 @@ export default class Mergewise extends View {
       return;
     }
     this.token = token;
-    this.client = createClient({ baseUrl: this.config.api_base_url, token, fetch });
+    // Every request is bounded (M4); the timer belongs to this copy, so it stops when the copy closes.
+    this.client = createClient({ baseUrl: this.config.api_base_url, token, fetch, sleep: this.sleep });
   }
 
   /** Re-fetches /state; overlapping calls collapse into one follow-up. */

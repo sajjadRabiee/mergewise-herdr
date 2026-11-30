@@ -182,3 +182,24 @@ test("M3: a review terminal that has a pane gets that pane focused", async () =>
   const panes = [{ pane: "p1", terminal: "t3" }, { pane: "p9", terminal: "t7" }];
   assert.deepEqual(focusCommand("t7", panes), { name: "pane.focus", args: { terminal: "t7" } });
 });
+
+test("M4: a request that never answers fails after 10 s with a timeout error", { timeout: 2000 }, async () => {
+  const waits = [];
+  const sleep = (ms) => (waits.push(ms), Promise.resolve());
+  const hang = async () => new Promise(() => {});
+  const client = createClient({ baseUrl: BASE, token: "tok", fetch: hang, sleep });
+  await assert.rejects(client.get("/state"), { status: 0, code: "timeout", message: "mergewise did not answer within 10 s" });
+  await assert.rejects(client.post("/check-now"), { code: "timeout" });
+  assert.deepEqual(waits, [10000, 10000]);
+});
+
+test("M4: a body that never finishes also times out", { timeout: 2000 }, async () => {
+  const fetch = async () => ({ status: 200, ok: true, text: () => new Promise(() => {}) });
+  const client = createClient({ baseUrl: BASE, token: "tok", fetch, sleep: () => Promise.resolve() });
+  await assert.rejects(client.getText("/reviews/41/log"), { code: "timeout" });
+});
+
+test("M4: a quick answer wins the race", { timeout: 2000 }, async () => {
+  const client = createClient({ baseUrl: BASE, token: "tok", fetch: fakeFetch({ status: 200, body: "{}" }), sleep: () => new Promise(() => {}) });
+  assert.deepEqual(await client.get("/state"), {});
+});
