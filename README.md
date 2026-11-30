@@ -26,7 +26,7 @@ The panel draws with Herdr's theme colors, so it follows whichever theme, light 
 ## Install
 
 ```sh
-git clone https://github.com/<your-github-user>/mergewise-herdr.git
+git clone https://github.com/sajjadRabiee/mergewise-herdr.git
 HERDR_MODS="${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods"   # where Herdr looks for mods
 mkdir -p "$HERDR_MODS"                                          # it does not exist before Herdr's first start
 ln -sfn "$PWD/mergewise-herdr/mods/mergewise" "$HERDR_MODS/mergewise"   # -f -n: replaces an earlier link
