@@ -1,0 +1,154 @@
+{
+  "service": {
+    "paused": false,
+    "pause_reason": null,
+    "next_tick_at": "2026-11-30T10:05:00Z",
+    "running_review_id": 42,
+    "dashboard_url": "http://localhost:5173",
+    "settings": {
+      "tick_s": 300,
+      "settle_s": 600,
+      "review_timeout_s": 1800
+    }
+  },
+  "connections": [
+    {
+      "id": "gl-1",
+      "host_kind": "gitlab",
+      "base_url": "https://gitlab.example.com",
+      "label": "Work GitLab",
+      "account": "alice",
+      "scope": "selected",
+      "has_write_token": true,
+      "read_only": true,
+      "verified": true,
+      "last_ok_at": "2026-11-30T10:00:02Z",
+      "last_error": null
+    },
+    {
+      "id": "gh-2",
+      "host_kind": "github",
+      "base_url": "https://github.com",
+      "label": "GitHub",
+      "account": "alice",
+      "scope": "all",
+      "has_write_token": false,
+      "read_only": null,
+      "verified": false,
+      "last_ok_at": "2026-11-30T10:00:03Z",
+      "last_error": null
+    }
+  ],
+  "queue": [
+    {
+      "ref": "gl-1:acme/api:12",
+      "connection_id": "gl-1",
+      "host_kind": "gitlab",
+      "repo": "acme/api",
+      "number": 12,
+      "display_ref": "acme/api!12",
+      "title": "Add rate limits to the export endpoint",
+      "author": "bob",
+      "web_url": "https://gitlab.example.com/acme/api/-/merge_requests/12",
+      "draft": false,
+      "head": "9f2c1ab0",
+      "status": "running",
+      "requested": false,
+      "head_seen_at": "2026-11-30T09:41:10Z",
+      "settle_s": 600,
+      "set_refs": [
+        "gl-1:acme/api:12",
+        "gl-1:acme/web:31"
+      ]
+    },
+    {
+      "ref": "gh-2:acme/cli:7",
+      "connection_id": "gh-2",
+      "host_kind": "github",
+      "repo": "acme/cli",
+      "number": 7,
+      "display_ref": "acme/cli#7",
+      "title": "Fix the config loader on Windows",
+      "author": "bob",
+      "web_url": "https://github.com/acme/cli/pull/7",
+      "draft": false,
+      "head": "41d07e9c",
+      "status": "settle",
+      "requested": false,
+      "head_seen_at": "2026-11-30T09:58:30Z",
+      "settle_s": 600,
+      "set_refs": [
+        "gh-2:acme/cli:7"
+      ]
+    }
+  ],
+  "reviews": [
+    {
+      "id": 42,
+      "kind": "auto",
+      "status": "running",
+      "verdict": null,
+      "started_at": "2026-11-30T09:52:00Z",
+      "finished_at": null,
+      "members": [
+        {
+          "ref": "gl-1:acme/api:12",
+          "display_ref": "acme/api!12",
+          "title": "Add rate limits to the export endpoint",
+          "head": "9f2c1ab0"
+        },
+        {
+          "ref": "gl-1:acme/web:31",
+          "display_ref": "acme/web!31",
+          "title": "Show the export limit",
+          "head": "0b77e5d1"
+        }
+      ],
+      "comment_count": 0,
+      "nothing_landed": false,
+      "session": {
+        "kind": "herdr",
+        "terminal": "t7"
+      },
+      "error": null
+    },
+    {
+      "id": 41,
+      "kind": "auto",
+      "status": "done",
+      "verdict": "needs_changes",
+      "started_at": "2026-11-30T08:10:00Z",
+      "finished_at": "2026-11-30T08:21:40Z",
+      "members": [
+        {
+          "ref": "gh-2:acme/cli:5",
+          "display_ref": "acme/cli#5",
+          "title": "Retry failed uploads",
+          "head": "c3a9f001"
+        }
+      ],
+      "comment_count": 2,
+      "nothing_landed": false,
+      "session": null,
+      "error": null
+    }
+  ],
+  "runs": [
+    {
+      "id": 310,
+      "job": "review",
+      "started_at": "2026-11-30T10:00:00Z",
+      "finished_at": "2026-11-30T10:00:04Z",
+      "result": "seen=4 due=0",
+      "error": null
+    },
+    {
+      "id": 309,
+      "job": "learn",
+      "started_at": "2026-11-30T09:30:00Z",
+      "finished_at": "2026-11-30T09:30:09Z",
+      "result": "checked=12 replies=1 lessons=0",
+      "error": null
+    }
+  ]
+}

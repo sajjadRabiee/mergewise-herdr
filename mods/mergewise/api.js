@@ -1,0 +1,105 @@
+// Pure: the API client (over an injected fetch) and palette action → request plans.
+// Imports nothing from Herdr, so `node --test` can load it.
+
+/** An error from the mergewise API: `{error: {code, message}}`, or a transport failure (status 0). */
+export class ApiError extends Error {
+  constructor(status, code, message) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+/** `ref` is opaque: encode it as one path segment, never parse it. */
+export const refSegment = (ref) => encodeURIComponent(ref);
+
+/** The token file's text, trimmed; null when absent or blank. */
+export function readToken(text) {
+  const token = text == null ? "" : String(text).trim();
+  return token || null;
+}
+
+/** The dashboard to open: the mod config's URL overrides the one the service reports. */
+export function dashboardUrl(state, config) {
+  return config.dashboard_url ?? state?.service?.dashboard_url ?? null;
+}
+
+const error = (message) => ({ kind: "error", message });
+const post = (path, done, body) => (body ? { kind: "request", method: "POST", path, body, done } : { kind: "request", method: "POST", path, done });
+
+/**
+ * What a palette action should do, given the latest `/state`, the selected queue row and the config.
+ * Returns {kind: "request" | "log" | "open" | "focus" | "error", ...}.
+ */
+export function planAction(action, { state, selectedRef, config }) {
+  switch (action) {
+    case "check-now":
+      return post("/check-now", "Checking now");
+    case "open-dashboard": {
+      const url = dashboardUrl(state, config);
+      return url ? { kind: "open", url } : error("mergewise reports no dashboard URL; set dashboard_url in the mod config");
+    }
+  }
+  const known = ["review-now", "toggle-pause", "open-log", "focus-review"];
+  if (!known.includes(action)) return error(`Unknown action ${action}`);
+  if (!state) return error("No state from mergewise yet");
+
+  switch (action) {
+    case "review-now": {
+      const row = selectedRef ? state.queue.find((r) => r.ref === selectedRef) : null;
+      if (!row) return error("Select a change request in the mergewise panel first");
+      return post(`/change-requests/${refSegment(row.ref)}/review-now`, `Review requested for ${row.display_ref}`);
+    }
+    case "toggle-pause":
+      return state.service.paused
+        ? post("/service/resume", "Resumed")
+        : post("/service/pause", "Paused", { reason: "paused from Herdr" });
+    case "open-log": {
+      const id = state.service.running_review_id ?? state.reviews[0]?.id;
+      return id == null ? error("No reviews yet") : { kind: "log", reviewId: id };
+    }
+    case "focus-review": {
+      const id = state.service.running_review_id;
+      if (id == null) return error("No review is running");
+      const session = state.reviews.find((r) => r.id === id)?.session;
+      return session?.kind === "herdr" && session.terminal
+        ? { kind: "focus", terminal: session.terminal }
+        : error("The running review is not in a Herdr terminal");
+    }
+  }
+}
+
+/** A small client for `/api/v1`. `fetch` is Herdr's (or a fake): `{status, ok, text()}`. */
+export function createClient({ baseUrl, token, fetch }) {
+  async function send(method, path, body) {
+    const headers = { Authorization: `Bearer ${token}`, Accept: "application/json" };
+    const options = { method, headers };
+    if (body !== undefined) {
+      headers["Content-Type"] = "application/json";
+      options.body = JSON.stringify(body);
+    }
+    let response;
+    try {
+      response = await fetch(baseUrl + path, options);
+    } catch {
+      throw new ApiError(0, "unreachable", `Can't reach mergewise at ${baseUrl}`);
+    }
+    const text = await response.text();
+    if (response.status >= 200 && response.status < 300) return text;
+    let parsed = null;
+    try {
+      parsed = JSON.parse(text);
+    } catch {}
+    const e = parsed?.error;
+    if (e && typeof e.code === "string" && typeof e.message === "string") throw new ApiError(response.status, e.code, e.message);
+    const detail = text.trim().slice(0, 200);
+    throw new ApiError(response.status, `http-${response.status}`, `mergewise answered ${response.status}${detail ? `: ${detail}` : ""}`);
+  }
+  const json = (text) => (text.trim() ? JSON.parse(text) : null);
+  return {
+    get: async (path) => json(await send("GET", path)),
+    getText: (path) => send("GET", path),
+    post: async (path, body) => json(await send("POST", path, body)),
+  };
+}
