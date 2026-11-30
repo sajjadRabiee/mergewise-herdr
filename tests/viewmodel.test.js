@@ -164,3 +164,14 @@ test("an empty service has empty lists", () => {
   assert.deepEqual([v.running, v.queue, v.reviews], [null, [], []]);
   assert.deepEqual(v.empty, { queue: "Nothing to review", reviews: "No reviews yet" });
 });
+
+test("today's counts for the header, failures only when there are some", () => {
+  const state = stateFixture();
+  state.service.today = { reviewed: 3, comments: 7, failed: 0 };
+  assert.deepEqual(vm(state).today, { text: "Today: 3 reviewed · 7 comments", failed: 0 });
+  state.service.today.failed = 2;
+  assert.deepEqual(vm(state).today, { text: "Today: 3 reviewed · 7 comments · 2 failed", failed: 2 });
+  delete state.service.today;
+  assert.equal(vm(state).today, null);
+  assert.equal(vm(null).today, null);
+});

@@ -5,6 +5,11 @@
     "next_tick_at": "2026-11-30T10:05:00Z",
     "running_review_id": 42,
     "dashboard_url": "http://localhost:5173",
+    "today": {
+      "reviewed": 3,
+      "comments": 7,
+      "failed": 0
+    },
     "settings": {
       "tick_s": 300,
       "settle_s": 600,
@@ -93,12 +98,18 @@
       "members": [
         {
           "ref": "gl-1:acme/api:12",
+          "connection_id": "gl-1",
+          "host_kind": "gitlab",
+          "can_write": true,
           "display_ref": "acme/api!12",
           "title": "Add rate limits to the export endpoint",
           "head": "9f2c1ab0"
         },
         {
           "ref": "gl-1:acme/web:31",
+          "connection_id": "gl-1",
+          "host_kind": "gitlab",
+          "can_write": true,
           "display_ref": "acme/web!31",
           "title": "Show the export limit",
           "head": "0b77e5d1"
@@ -122,6 +133,9 @@
       "members": [
         {
           "ref": "gh-2:acme/cli:5",
+          "connection_id": "gh-2",
+          "host_kind": "github",
+          "can_write": false,
           "display_ref": "acme/cli#5",
           "title": "Retry failed uploads",
           "head": "c3a9f001"

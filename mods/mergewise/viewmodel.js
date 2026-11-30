@@ -128,11 +128,20 @@ function reviewRow(review, now) {
   };
 }
 
+function today(state) {
+  const t = state?.service?.today;
+  if (!t) return null;
+  const parts = [`${t.reviewed} reviewed`, `${t.comments} comments`];
+  if (t.failed) parts.push(`${t.failed} failed`);
+  return { text: `Today: ${parts.join(" · ")}`, failed: t.failed };
+}
+
 /** Everything the panel shows. `opts`: {now (ms), selectedRef, error: {code, message} | null, config, tokenFile?}. */
 export function toViewModel(state, { now, selectedRef = null, error = null, config, tokenFile = null }) {
   return {
     banner: banner(error, tokenFile),
     service: service(state, error, now),
+    today: today(state),
     running: state ? running(state, now) : null,
     queue: state ? state.queue.map((row) => queueRow(row, now, selectedRef)) : [],
     reviews: state ? state.reviews.slice(0, 5).map((r) => reviewRow(r, now)) : [],
