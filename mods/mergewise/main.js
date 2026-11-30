@@ -162,7 +162,6 @@ export default class Mergewise extends View {
         sleep: (ms) => new Promise((resolve) => cx.timer.after(ms, () => resolve())),
       });
       this.stream = stream;
-      this.connects = (this.connects ?? 0) + 1; // TEMP-DEBUG
       const result = await stream.done;
       if (this.stream === stream) this.stream = null;
       this.live = false;
@@ -302,7 +301,7 @@ export default class Mergewise extends View {
       .child(div().font_semibold().text_color(t.foreground).child("mergewise"))
       .child(div().text_color(t.muted).child(vm.service.label))
       .when(Boolean(this.state), (el) =>
-        el.child(div().text_size(11).text_color(t.dim).child(`${this.live ? "live" : "polling"} #${this.connects ?? 0}`)),
+        el.child(div().text_size(11).text_color(t.dim).child(this.live ? "live" : "polling")),
       )
       .child(div().flex_1())
       .when(Boolean(this.state), (el) =>
