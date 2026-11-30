@@ -169,3 +169,16 @@ test("client getText returns the plain body", async () => {
   const client = createClient({ baseUrl: BASE, token: "tok", fetch: fakeFetch({ status: 200, body: "line 1\n" }) });
   assert.equal(await client.getText("/reviews/41/log"), "line 1\n");
 });
+
+test("M3: a review terminal without a pane is peeked at, like the shipped agents mod does", async () => {
+  const { focusCommand } = await import("../mods/mergewise/api.js");
+  const panes = [{ pane: "p1", terminal: "t3" }, { pane: "p2", terminal: null, mod: "files" }];
+  assert.deepEqual(focusCommand("t7", panes), { name: "terminal.peek", args: { terminal: "t7" } });
+  assert.deepEqual(focusCommand("t7", []), { name: "terminal.peek", args: { terminal: "t7" } });
+});
+
+test("M3: a review terminal that has a pane gets that pane focused", async () => {
+  const { focusCommand } = await import("../mods/mergewise/api.js");
+  const panes = [{ pane: "p1", terminal: "t3" }, { pane: "p9", terminal: "t7" }];
+  assert.deepEqual(focusCommand("t7", panes), { name: "pane.focus", args: { terminal: "t7" } });
+});

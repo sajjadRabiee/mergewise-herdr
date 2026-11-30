@@ -12,6 +12,7 @@ import {
   nextCommand,
   notify,
   openOverlay,
+  panes,
   props,
   readTextFile,
   run,
@@ -20,7 +21,7 @@ import {
   window,
 } from "herdr";
 import { checkBaseUrl, mergeConfig, once, parseConfigText, propsLayer, resolveTokenFile } from "./config.js";
-import { ApiError, createClient, isUsableToken, openerCommand, planAction, readToken } from "./api.js";
+import { ApiError, createClient, focusCommand, isUsableToken, openerCommand, planAction, readToken } from "./api.js";
 import { keepSelection, toViewModel } from "./viewmodel.js";
 import { nextBackoff } from "./sse.js";
 import { openEventStream } from "./stream.js";
@@ -234,7 +235,7 @@ export default class Mergewise extends View {
       case "open":
         return openUrl(plan.url);
       case "focus":
-        return run("agent.focus", { terminal: plan.terminal });
+        return this.focusTerminal(plan.terminal);
       case "log":
         return this.openLog(plan.reviewId);
       case "request":
@@ -247,6 +248,11 @@ export default class Mergewise extends View {
         }
         return this.refresh(cx);
     }
+  }
+
+  focusTerminal(terminal) {
+    const { name, args } = focusCommand(terminal, panes());
+    run(name, args);
   }
 
   openLog(reviewId) {
@@ -359,7 +365,7 @@ export default class Mergewise extends View {
       )
       .child(this.button(t, "run-log", "Log", () => this.openLog(running.reviewId)))
       .when(Boolean(running.terminal), (el) =>
-        el.child(this.button(t, "run-focus", "Focus", () => run("agent.focus", { terminal: running.terminal }))),
+        el.child(this.button(t, "run-focus", "Focus", () => this.focusTerminal(running.terminal))),
       );
   }
 

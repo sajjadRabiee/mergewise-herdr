@@ -42,6 +42,15 @@ export function openerCommand(url, platform) {
   return { error: "Opening links is supported on macOS and Linux only" };
 }
 
+/**
+ * How to show a review's Herdr terminal. Core starts it with `hc run --bg` and no pane, so it is peeked at;
+ * a terminal someone gave a pane gets that pane focused (the shipped `agents` mod does the same).
+ */
+export function focusCommand(terminal, panes) {
+  const inPane = (panes ?? []).some((p) => p.terminal === terminal);
+  return { name: inPane ? "pane.focus" : "terminal.peek", args: { terminal } };
+}
+
 /** The dashboard to open: the mod config's URL overrides the one the service reports. */
 export function dashboardUrl(state, config) {
   return config.dashboard_url ?? state?.service?.dashboard_url ?? null;
