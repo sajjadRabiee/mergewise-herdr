@@ -59,7 +59,7 @@ function banner(error, tokenFile) {
       return {
         tone: "error",
         text: `No API token at ${tokenFile ?? "the token file"}`,
-        hint: "Run mergewise once, or set token_file in config.local.json",
+        hint: "Run `mergewise serve` (or `mergewise init`) to create it, or set token_file in config.local.json",
       };
     case "bad-config":
       return { tone: "error", text: error.message, hint: "Fix it in mods/mergewise/config.local.json" };

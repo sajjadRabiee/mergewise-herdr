@@ -223,3 +223,8 @@ test("L5: a bad-state error gets a banner that points at the URL", () => {
   assert.equal(v.banner.text, "mergewise answered /state with an unexpected shape");
   assert.equal(v.banner.hint, "Is api_base_url the mergewise service, and is it up to date?");
 });
+
+test("R3: the no-token hint names the commands that create the token", () => {
+  const v = vm(null, { error: { code: "no-token", message: "" }, tokenFile: "/home/alice/.config/mergewise/api-token" });
+  assert.equal(v.banner.hint, "Run `mergewise serve` (or `mergewise init`) to create it, or set token_file in config.local.json");
+});
