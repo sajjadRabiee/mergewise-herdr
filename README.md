@@ -50,6 +50,15 @@ Uninstall by removing the symlink: `rm ~/.config/herdr-app/mods/mergewise`.
 Every entry except **Show panel** is handled by the panel, so it works while the panel is open. When it is
 closed, open it first.
 
+## Review changes
+
+When a queue item has new commits since mergewise last reviewed it, its row shows a **new changes** marker and a
+**Review changes** button. That button asks for a review of only what changed since the last review; earlier
+threads are context and are not repeated. Select the row for **Full review** of the whole change instead. If
+nothing changed after all, mergewise says so in a notification and nothing is reviewed.
+
+![A queue row with new commits since its last review, showing the new changes marker and the Review changes button](docs/screenshots/panel-review-changes.png)
+
 ## Keeping it in your layout (optional)
 
 The mod ships as a window you open from the palette. To keep it on screen instead, add it to a layout of your
