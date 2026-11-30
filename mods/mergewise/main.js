@@ -1,6 +1,7 @@
 // The mergewise panel for the Herdr app. A humble object: every decision lives in the pure
 // modules beside it (config.js, api.js, viewmodel.js, sse.js); this file wires Herdr to them.
 import { View, div } from "gpui-kit";
+import net from "net";
 import { h_flex, v_flex } from "gpui-base";
 import {
   appHome,
@@ -21,6 +22,8 @@ import {
 import { mergeConfig, parseConfigText, resolveTokenFile } from "./config.js";
 import { ApiError, createClient, planAction, readToken } from "./api.js";
 import { toViewModel } from "./viewmodel.js";
+import { nextBackoff } from "./sse.js";
+import { openEventStream } from "./stream.js";
 
 const MOD_DIR = () => `${appHome()}/mods/mergewise`;
 const MONO = () => settings().font_family ?? "JetBrains Mono";
@@ -68,11 +71,18 @@ export default class Mergewise extends View {
     this.again = false;
     this.sleeping = false;
     this.logOverlay = null;
+    this.token = null;
+    this.stream = null;
+    this.live = false;
+    this.backoff = null;
+    this.retry = null;
+    this.ended = false;
     if (checking()) return;
     cx.spawn(async (cx) => {
       await this.connect();
       if (this.isLog) return this.loadLog(cx);
       this.refresh(cx);
+      this.startStream(cx);
       cx.timer.every(this.config.poll_s * 1000, (cx) => this.tick(cx));
       this.listen(cx);
     });
@@ -82,6 +92,7 @@ export default class Mergewise extends View {
     this.config = await loadConfig(props());
     this.tokenFile = resolveTokenFile(this.config, await readEnv(), home());
     const token = readToken(await readTextFile(this.tokenFile).catch(() => null));
+    this.token = token;
     if (!token) {
       this.client = null;
       this.error = { code: "no-token", message: "" };
@@ -120,6 +131,7 @@ export default class Mergewise extends View {
   tick(cx) {
     if (window()?.visible === false) {
       this.sleeping = true;
+      this.stopStream();
       return;
     }
     this.refresh(cx);
@@ -129,6 +141,53 @@ export default class Mergewise extends View {
     if (!this.sleeping || window()?.visible === false) return;
     this.sleeping = false;
     this.refresh(cx);
+    this.startStream(cx);
+  }
+
+  /** Listens to /events; every event (and every end of the stream) re-fetches /state. */
+  startStream(cx) {
+    if (this.stream || this.retry || this.ended || this.sleeping) return;
+    cx.spawn(async (cx) => {
+      if (!this.client) await this.connect();
+      if (!this.client || this.ended || this.sleeping) return this.scheduleStream(cx, false);
+      const stream = openEventStream({
+        net,
+        baseUrl: this.config.api_base_url,
+        token: this.token,
+        onEvent: () => this.refresh(cx),
+        onOpen: () => {
+          this.live = true;
+          cx.notify();
+        },
+        sleep: (ms) => new Promise((resolve) => cx.timer.after(ms, () => resolve())),
+      });
+      this.stream = stream;
+      this.connects = (this.connects ?? 0) + 1; // TEMP-DEBUG
+      const result = await stream.done;
+      if (this.stream === stream) this.stream = null;
+      this.live = false;
+      if (this.ended) return;
+      if (result.status === 401) this.client = null;
+      this.refresh(cx); // catch anything the stream did not deliver
+      this.scheduleStream(cx, result.events > 0);
+    });
+  }
+
+  /** Reconnects after 5 s, doubling up to 60 s while connections deliver nothing. */
+  scheduleStream(cx, delivered) {
+    if (this.ended || this.sleeping) return;
+    this.backoff = delivered ? nextBackoff(null) : nextBackoff(this.backoff);
+    this.retry = cx.timer.after(this.backoff, (cx) => {
+      this.retry = null;
+      this.startStream(cx);
+    });
+  }
+
+  stopStream() {
+    this.stream?.close();
+    this.stream = null;
+    this.retry?.cancel?.();
+    this.retry = null;
   }
 
   listen(cx) {
@@ -179,6 +238,8 @@ export default class Mergewise extends View {
 
   /** The panel closing takes its log window with it (windows ignore Esc). */
   async close() {
+    this.ended = true;
+    this.stopStream();
     if (this.logOverlay) closeOverlay(this.logOverlay);
   }
 
@@ -240,6 +301,9 @@ export default class Mergewise extends View {
       .child(this.dot(t[vm.service.tone] ?? t.unknown))
       .child(div().font_semibold().text_color(t.foreground).child("mergewise"))
       .child(div().text_color(t.muted).child(vm.service.label))
+      .when(Boolean(this.state), (el) =>
+        el.child(div().text_size(11).text_color(t.dim).child(`${this.live ? "live" : "polling"} #${this.connects ?? 0}`)),
+      )
       .child(div().flex_1())
       .when(Boolean(this.state), (el) =>
         el
