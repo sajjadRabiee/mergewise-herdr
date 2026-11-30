@@ -168,3 +168,11 @@ test("L1: a malformed byte in event data does not kill the parser", () => {
   const p = createSseParser();
   assert.doesNotThrow(() => p.feed('data: {"t": "\xf7\xbf\xbf\xbf"}\n\n'));
 });
+
+// ---- L2: a malformed chunk size ends the stream instead of leaving it deaf ----
+
+test("L2: a chunk size that is not hex throws", () => {
+  assert.throws(() => createChunkDecoder().feed("zz\r\nhello\r\n"), /chunk size/);
+  assert.throws(() => createChunkDecoder().feed("-5\r\n"), /chunk size/);
+  assert.equal(createChunkDecoder().feed("5;ext=1\r\nhello\r\n"), "hello");
+});

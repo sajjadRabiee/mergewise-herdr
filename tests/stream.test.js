@@ -158,3 +158,11 @@ test("M2: a head over 16 KiB ends the stream", { timeout: 2000 }, async () => {
   assert.equal(result.status, 0);
   assert.match(String(result.error), /head/);
 });
+
+test("L2: a bad chunk size ends the stream with an error, so it reconnects", { timeout: 2000 }, async () => {
+  const net = fakeNet(["HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n", "zz\r\nevent: tick\ndata: {}\n\n\r\n", ": ping\n"]);
+  const s = openEventStream({ net, baseUrl: "http://127.0.0.1:8777/api/v1", token: "t", onEvent: () => assert.fail() });
+  const result = await s.done;
+  assert.equal(result.events, 0);
+  assert.match(String(result.error), /chunk size/);
+});

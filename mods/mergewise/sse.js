@@ -123,9 +123,11 @@ export function createChunkDecoder() {
           const eol = buffer.indexOf("\r\n");
           if ((eol < 0 ? buffer.length : eol) > MAX_CHUNK_LINE) throw new Error("mergewise mod: bad chunk size line");
           if (eol < 0) break;
-          left = parseInt(buffer.slice(0, eol), 16);
+          const size = /^([0-9a-fA-F]+)(;[^\r\n]*)?$/.exec(buffer.slice(0, eol));
+          if (!size) throw new Error("mergewise mod: bad chunk size line");
+          left = parseInt(size[1], 16);
           buffer = buffer.slice(eol + 2);
-          if (!(left > 0)) done = true;
+          if (left === 0) done = true; // the last chunk
         } else {
           if (buffer.length < left + 2) {
             const take = Math.min(left, buffer.length);
