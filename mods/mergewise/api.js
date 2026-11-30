@@ -26,6 +26,22 @@ export function isUsableToken(token) {
   return typeof token === "string" && /^[\x21-\x7e]{1,4096}$/.test(token);
 }
 
+// A link mergewise may hand to the system: http(s), a host, and no spaces or control characters.
+const WEB_LINK = /^https?:\/\/[^\s/?#\x00-\x1f\x7f]+([/?#][^\s\x00-\x1f\x7f]*)?$/i;
+
+/**
+ * How to open a link from the API or the config: {command, args}, or {error}. Only http(s) links pass (no
+ * file:, app paths or custom schemes), so a value can never start with "-". macOS `open` also gets "--".
+ */
+export function openerCommand(url, platform) {
+  if (typeof url !== "string" || !WEB_LINK.test(url)) {
+    return { error: `mergewise only opens http(s) links (got ${String(url).slice(0, 60) || "nothing"})` };
+  }
+  if (platform === "macos") return { command: "open", args: ["--", url] };
+  if (platform === "linux") return { command: "xdg-open", args: [url] }; // xdg-open takes exactly one argument
+  return { error: "Opening links is supported on macOS and Linux only" };
+}
+
 /** The dashboard to open: the mod config's URL overrides the one the service reports. */
 export function dashboardUrl(state, config) {
   return config.dashboard_url ?? state?.service?.dashboard_url ?? null;

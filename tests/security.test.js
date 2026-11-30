@@ -78,3 +78,38 @@ test("H1: bad config and bad tokens get their own banners", () => {
   assert.equal(badToken.banner.text, "The file at /home/alice/t is not a mergewise API token");
   assert.equal(badToken.banner.hint, "A token is one line without spaces or control characters");
 });
+
+// ---- M1: only http(s) links reach the system opener ----
+
+test("M1: http(s) links open with the platform opener, after -- on macOS", async () => {
+  const { openerCommand } = await import("../mods/mergewise/api.js");
+  assert.deepEqual(openerCommand("https://github.com/acme/cli/pull/7", "macos"), {
+    command: "open",
+    args: ["--", "https://github.com/acme/cli/pull/7"],
+  });
+  assert.deepEqual(openerCommand("http://localhost:5173", "linux"), { command: "xdg-open", args: ["http://localhost:5173"] });
+});
+
+test("M1: anything that is not an http(s) link is refused", async () => {
+  const { openerCommand } = await import("../mods/mergewise/api.js");
+  for (const bad of [
+    "file:///home/alice/Downloads/run.command",
+    "/Applications/Foo.app",
+    "vscode://file/etc/passwd",
+    "-a Terminal",
+    "javascript:alert(1)",
+    "https://",
+    "https://exa mple.com",
+    "https://example.com/\nX",
+    "",
+    null,
+  ]) {
+    const plan = openerCommand(bad, "macos");
+    assert.match(plan.error ?? "", /only opens http\(s\) links/, String(bad));
+  }
+});
+
+test("M1: other platforms are refused politely", async () => {
+  const { openerCommand } = await import("../mods/mergewise/api.js");
+  assert.deepEqual(openerCommand("https://example.com", "windows"), { error: "Opening links is supported on macOS and Linux only" });
+});

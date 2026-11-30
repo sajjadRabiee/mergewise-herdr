@@ -20,7 +20,7 @@ import {
   window,
 } from "herdr";
 import { checkBaseUrl, mergeConfig, once, parseConfigText, propsLayer, resolveTokenFile } from "./config.js";
-import { ApiError, createClient, isUsableToken, planAction, readToken } from "./api.js";
+import { ApiError, createClient, isUsableToken, openerCommand, planAction, readToken } from "./api.js";
 import { keepSelection, toViewModel } from "./viewmodel.js";
 import { nextBackoff } from "./sse.js";
 import { openEventStream } from "./stream.js";
@@ -50,8 +50,9 @@ async function readEnv() {
 }
 
 function openUrl(url) {
-  const opener = window()?.platform === "linux" ? "xdg-open" : "open";
-  return exec(opener, [url]).catch(() => notify({ title: "mergewise", body: `Could not open ${url}`, level: "error" }));
+  const plan = openerCommand(url, window()?.platform);
+  if (plan.error) return notify({ title: "mergewise", body: plan.error, level: "warning" });
+  return exec(plan.command, plan.args).catch(() => notify({ title: "mergewise", body: `Could not open ${url}`, level: "error" }));
 }
 
 export default class Mergewise extends View {
