@@ -1,0 +1,111 @@
+# mergewise for Herdr
+
+A [Herdr](https://herdr.dev) app mod for mergewise, the local service that reviews
+the merge requests and pull requests you are asked to review. It shows, in a small window over your workspace:
+
+- the service: running or paused, when it checks next, live or polling, and today's counts;
+- the review running now, with **Log** and **Focus** (jump to its Herdr terminal when it runs in one);
+- the queue: open MRs/PRs waiting for review, their status and settle countdown; select one to **Open** it or
+  **Review now**;
+- recent reviews and their verdicts (click one for its log);
+- connections whose last check failed.
+
+The mod talks to mergewise only through its HTTP API (`/api/v1`); it never sees your code-host tokens.
+
+## Requirements
+
+- The Herdr desktop app 0.1.18 or newer.
+- mergewise running locally (`mergewise serve`), which writes the API token the mod reads.
+
+## Install
+
+```sh
+git clone <this repo> mergewise-herdr
+ln -s "$PWD/mergewise-herdr/mods/mergewise" ~/.config/herdr-app/mods/mergewise
+herdr-app check ~/.config/herdr-app/mods/mergewise
+```
+
+The mod declares `"place": "none"`, so installing it changes nothing in your layout. Open it from the command
+palette with **mergewise: Show panel**; run the same entry again to close it.
+
+Uninstall by removing the symlink: `rm ~/.config/herdr-app/mods/mergewise`.
+
+## Palette
+
+| Entry | What it does |
+|---|---|
+| mergewise: Show panel | Opens or closes the panel window. |
+| mergewise: Check now | Asks the service to check the code hosts now. |
+| mergewise: Review now (selected) | Reviews the queue item selected in the panel at the next check, skipping the settle wait. |
+| mergewise: Open dashboard | Opens the mergewise dashboard in your browser. |
+| mergewise: Open review log | Shows the running review's log, or the newest review's. |
+| mergewise: Focus running review | Focuses the Herdr terminal the running review runs in. |
+| mergewise: Pause / Resume | Stops or restarts new checks (a running review finishes). |
+
+Every entry except **Show panel** is handled by the panel, so it works while the panel is open. When it is
+closed, open it first.
+
+## Keeping it in your layout (optional)
+
+The mod ships as a window you open from the palette. To keep it on screen instead, add it to a layout of your
+own. Herdr's shipped layouts are read-only, so duplicate one first:
+
+```sh
+herdr-app do layout.clone '{"name":"main","as":"my-main"}'
+```
+
+Then add a block where you want it in `~/.config/herdr-app/layouts/my-main.json`, for example as another child of
+the right-hand panel stack, or as a column of its own:
+
+```json
+{ "id": "mergewise", "type": "block", "content": { "mod": "mergewise" }, "size": { "px": 360 } }
+```
+
+Or open it beside a terminal for the current tab only:
+
+```sh
+herdr-app do pane.split '{"direction":"right","mod":"mergewise"}'
+```
+
+## Configuration
+
+`mods/mergewise/config.json` holds the defaults. Put your own values in `mods/mergewise/config.local.json` (git
+ignores it); any key you leave out keeps its default.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `api_base_url` | `http://127.0.0.1:8766/api/v1` | Where mergewise listens. |
+| `token_file` | `null` | The API token file. `null` follows mergewise's own rule: `$MERGEWISE_HOME/api-token`, else `$XDG_CONFIG_HOME/mergewise/api-token`, else `~/.config/mergewise/api-token`. |
+| `dashboard_url` | `null` | Overrides the dashboard URL mergewise reports. With neither, the Dashboard button is hidden. |
+| `poll_s` | `60` | Seconds between safety refreshes (15 to 600). |
+
+Example, for the development stub on another port:
+
+```json
+{ "api_base_url": "http://127.0.0.1:8777/api/v1", "token_file": "~/tmp/dev-token" }
+```
+
+A layout block can pass the same keys as `props`.
+
+## How it stays up to date
+
+The panel listens to mergewise's `/events` stream and re-reads `/state` whenever something changes. If the stream
+drops, it reconnects after 5 s, backing off to 60 s while the service is down, and it refreshes every `poll_s`
+seconds as a safety net. Both stop while the Herdr window is hidden and resume when it is shown again.
+
+## Development
+
+```sh
+npm test                                     # node --test on the pure modules
+(cd <mergewise checkout> && uv run mergewise dev-stub --port 8777)   # any bearer token works
+```
+
+- `config.js`, `api.js`, `viewmodel.js`, `sse.js` and `stream.js` hold all the logic and import nothing from
+  Herdr, so Node runs their tests directly. `main.js` only wires them to Herdr.
+- After changing the mod, run `herdr-app check ~/.config/herdr-app/mods/mergewise`. Through the symlink, Herdr
+  may not reload an open panel when you save: close it and open it again.
+- Herdr writes `gpui-kit.d.ts` and `jsconfig.json` into the mod folder for editors; they are git-ignored.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
