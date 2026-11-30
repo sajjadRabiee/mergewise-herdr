@@ -36,11 +36,23 @@ export function utf8FromBinary(s) {
   return out;
 }
 
-/** An incremental `text/event-stream` parser. `feed` returns the events completed by this chunk. */
+/** A pending SSE line or event (data so far plus the unfinished line) may not exceed this. */
+export const MAX_EVENT_BYTES = 64 * 1024;
+/** A response head may not exceed this. */
+export const MAX_HEAD_BYTES = 16 * 1024;
+/** A chunk-size line ("1a2b\r\n", maybe with extensions) may not exceed this. */
+const MAX_CHUNK_LINE = 16;
+// Together these bound what a stream can hold (~80 KiB), far under the 1 MiB budget.
+
+const tooBig = () => new Error("mergewise mod: an event larger than 64 KiB; dropping the stream");
+
+/** An incremental `text/event-stream` parser. `feed` returns the events completed by this chunk.
+ *  It throws when one event (or one unfinished line) grows past MAX_EVENT_BYTES. */
 export function createSseParser() {
   let buffer = "";
   let event = "";
   let data = [];
+  let dataBytes = 0;
   return {
     feed(text) {
       buffer += text;
@@ -62,6 +74,7 @@ export function createSseParser() {
           }
           event = "";
           data = [];
+          dataBytes = 0;
         } else if (line.startsWith(":")) {
           // comment / heartbeat
         } else {
@@ -70,9 +83,14 @@ export function createSseParser() {
           let value = colon < 0 ? "" : line.slice(colon + 1);
           if (value.startsWith(" ")) value = value.slice(1);
           if (field === "event") event = value;
-          else if (field === "data") data.push(value);
+          else if (field === "data") {
+            data.push(value);
+            dataBytes += value.length + 1;
+            if (dataBytes > MAX_EVENT_BYTES) throw tooBig();
+          }
         }
       }
+      if (buffer.length + dataBytes > MAX_EVENT_BYTES) throw tooBig();
       return out;
     },
   };
@@ -100,6 +118,7 @@ export function createChunkDecoder() {
       while (!done) {
         if (left < 0) {
           const eol = buffer.indexOf("\r\n");
+          if ((eol < 0 ? buffer.length : eol) > MAX_CHUNK_LINE) throw new Error("mergewise mod: bad chunk size line");
           if (eol < 0) break;
           left = parseInt(buffer.slice(0, eol), 16);
           buffer = buffer.slice(eol + 2);

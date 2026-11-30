@@ -127,3 +127,33 @@ test("a silent stream times out after 45 s once open", { timeout: 2000 }, async 
   assert.ok(waits.includes(45000));
   assert.equal(closed, true);
 });
+
+// ---- M2: the head has one absolute deadline and a size cap ----
+
+test("M2: a head dripping one byte at a time still times out after 5 s in total", { timeout: 2000 }, async () => {
+  let t = 0;
+  const net = {
+    connect: async () => ({
+      write: async () => {},
+      read: async () => {
+        t += 2000; // each byte takes 2 s: never 5 s apart, but 5 s in total after three
+        return t > 100_000 ? null : new TextEncoder().encode("H"); // EOF eventually, so a bug fails instead of spinning
+      },
+      close: () => {},
+    }),
+  };
+  const sleep = (ms) => (ms <= 0 ? Promise.resolve() : new Promise(() => {}));
+  const s = openEventStream({ net, sleep, now: () => t, baseUrl: "http://127.0.0.1:8777/api/v1", token: "t", onEvent: () => {} });
+  const result = await s.done;
+  assert.equal(result.status, 0);
+  assert.match(String(result.error), /timed out/);
+  assert.ok(t <= 8000, `gave up at ${t} ms`);
+});
+
+test("M2: a head over 16 KiB ends the stream", { timeout: 2000 }, async () => {
+  const net = fakeNet(["HTTP/1.1 200 OK\r\n" + "X-Pad: " + "p".repeat(17 * 1024) + "\r\n\r\n"]);
+  const s = openEventStream({ net, baseUrl: "http://127.0.0.1:8777/api/v1", token: "t", onEvent: () => assert.fail() });
+  const result = await s.done;
+  assert.equal(result.status, 0);
+  assert.match(String(result.error), /head/);
+});

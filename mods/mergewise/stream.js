@@ -7,6 +7,7 @@ import {
   eventsRequest,
   parseBaseUrl,
   splitResponseHead,
+  MAX_HEAD_BYTES,
 } from "./sse.js";
 
 /** Connecting and the response head must arrive within this. */
@@ -21,7 +22,7 @@ export const IDLE_TIMEOUT_MS = 45000;
  * Returns {done, close}: `done` resolves with {status, events, error?} once the stream ends
  * (status 0 when it never got an answer); `close()` stops it.
  */
-export function openEventStream({ net, baseUrl, token, onEvent, onOpen = () => {}, sleep = null }) {
+export function openEventStream({ net, baseUrl, token, onEvent, onOpen = () => {}, sleep = null, now = Date.now }) {
   let socket = null;
   let closed = false;
   const shut = () => {
@@ -30,37 +31,46 @@ export function openEventStream({ net, baseUrl, token, onEvent, onOpen = () => {
     } catch {}
   };
 
-  const within = (promise, ms) =>
-    sleep
-      ? Promise.race([
-          promise,
-          sleep(ms).then(() => {
-            throw new Error(`timed out after ${ms} ms`);
-          }),
-        ])
-      : promise;
+  const timedOut = (ms) => new Error(`timed out after ${ms} ms`);
+  const within = (promise, ms) => {
+    if (!sleep) return promise;
+    if (ms <= 0) {
+      promise.catch?.(() => {});
+      return Promise.reject(timedOut(0));
+    }
+    return Promise.race([
+      promise,
+      sleep(ms).then(() => {
+        throw timedOut(ms);
+      }),
+    ]);
+  };
 
   const done = (async () => {
     let head = null;
     let events = 0;
     try {
       const { host, port, basePath } = parseBaseUrl(baseUrl);
+      // One deadline for connecting and the whole response head, not one per read.
+      const headDeadline = now() + CONNECT_TIMEOUT_MS;
       const connecting = net.connect(host, port);
       // A connect that answers after its timeout still gets closed.
       connecting.then((late) => (socket ? null : closed && late?.close?.()), () => {});
-      socket = await within(connecting, CONNECT_TIMEOUT_MS);
+      socket = await within(connecting, headDeadline - now());
       if (closed) return { status: 0, events };
       await socket.write(eventsRequest({ host, port, path: `${basePath}/events`, token }));
       let buffer = "";
       let chunks = null;
       const parser = createSseParser();
       while (!closed) {
-        const bytes = await within(socket.read(), head ? IDLE_TIMEOUT_MS : CONNECT_TIMEOUT_MS);
+        const bytes = await within(socket.read(), head ? IDLE_TIMEOUT_MS : headDeadline - now());
         if (bytes == null) break;
         let text = typeof bytes === "string" ? bytes : bytesToBinary(bytes);
         if (!head) {
           buffer += text;
           head = splitResponseHead(buffer);
+          const headBytes = head ? buffer.length - head.rest.length : buffer.length;
+          if (headBytes > MAX_HEAD_BYTES) throw new Error("mergewise mod: response head larger than 16 KiB");
           if (!head) continue;
           if (head.status !== 200) break;
           onOpen();

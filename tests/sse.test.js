@@ -120,3 +120,34 @@ test("the chunk decoder survives one byte at a time and multi-digit hex sizes", 
   for (const ch of raw) out += d.feed(ch);
   assert.equal(out, payload);
 });
+
+// ---- M2: bounded buffers ----
+
+test("M2: a line that never ends is cut off at 64 KiB", async () => {
+  const { MAX_EVENT_BYTES } = await import("../mods/mergewise/sse.js");
+  assert.equal(MAX_EVENT_BYTES, 64 * 1024);
+  const p = createSseParser();
+  const chunk = "a".repeat(8192);
+  assert.throws(() => {
+    for (let i = 0; i < 10; i++) p.feed(i === 0 ? `data: ${chunk}` : chunk);
+  }, /larger than 64 KiB/);
+});
+
+test("M2: an event whose data lines never end is cut off at 64 KiB", () => {
+  const p = createSseParser();
+  const line = `data: ${"b".repeat(1000)}\n`;
+  assert.throws(() => {
+    for (let i = 0; i < 80; i++) p.feed(line);
+  }, /larger than 64 KiB/);
+});
+
+test("M2: an event just under the cap still arrives", () => {
+  const p = createSseParser();
+  const big = "c".repeat(60 * 1024);
+  assert.deepEqual(p.feed(`data: ${big}\n\n`), [{ event: "message", data: big }]);
+});
+
+test("M2: a chunk-size line longer than 16 bytes ends the stream", () => {
+  const d = createChunkDecoder();
+  assert.throws(() => d.feed("f".repeat(20)), /chunk size/);
+});
