@@ -18,6 +18,25 @@ const VALID = {
   poll_s: (v) => typeof v === "number" && Number.isFinite(v),
 };
 
+/** Keys a layout block's props may set. The service URL and token file come only from the config files:
+ *  a shared layout must not be able to send the token (or any file) elsewhere. */
+const PROPS_KEYS = ["poll_s", "dashboard_url"];
+
+/** The part of a layout block's props the config takes. */
+export function propsLayer(props) {
+  const out = {};
+  for (const key of PROPS_KEYS) if (props && props[key] !== undefined) out[key] = props[key];
+  return out;
+}
+
+const LOOPBACK = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d{1,5})?(\/[^\s]*)?$/;
+
+/** null when `url` is plain http to this machine (the service binds 127.0.0.1 only), else why not. */
+export function checkBaseUrl(url) {
+  if (typeof url === "string" && LOOPBACK.test(url)) return null;
+  return `api_base_url must be http://127.0.0.1, localhost or [::1] (got ${String(url).slice(0, 80) || "nothing"})`;
+}
+
 /** Merges config layers left to right; later layers win. Unknown keys and undefined values are ignored. */
 export function mergeConfig(...layers) {
   const out = { ...DEFAULTS };

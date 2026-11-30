@@ -3,6 +3,7 @@
 //
 // Socket bytes are handled as "binary strings" (one char per byte, see bytesToBinary) so chunk
 // sizes count bytes; event data is decoded from UTF-8 only when an event is complete.
+import { checkBaseUrl } from "./config.js";
 
 /** Bytes → a string with one char (0..255) per byte. */
 export function bytesToBinary(bytes) {
@@ -126,11 +127,17 @@ export function createChunkDecoder() {
   };
 }
 
-/** The request line and headers for `GET /events`. */
+const SAFE_HEADER = /^[\x20-\x7e]*$/; // printable ASCII: never CR, LF or other control characters
+
+/** The request line and headers for `GET /events`. Throws rather than send a CR, LF or control byte. */
 export function eventsRequest({ host, port, path, token }) {
+  for (const value of [host, String(port), path, token]) {
+    if (!SAFE_HEADER.test(value)) throw new Error("mergewise mod: refusing a header value with control characters");
+  }
+  const hostPart = host.includes(":") ? `[${host}]` : host;
   return [
     `GET ${path} HTTP/1.1`,
-    `Host: ${host}:${port}`,
+    `Host: ${hostPart}:${port}`,
     "Accept: text/event-stream",
     "Cache-Control: no-cache",
     `Authorization: Bearer ${token}`,
@@ -139,11 +146,13 @@ export function eventsRequest({ host, port, path, token }) {
   ].join("\r\n");
 }
 
-/** `http://host[:port]/path` → {host, port, basePath}. Only http: the service binds 127.0.0.1. */
+/** `http://host[:port]/path` → {host, port, basePath}, for this machine only (see checkBaseUrl). */
 export function parseBaseUrl(url) {
-  const m = /^http:\/\/([^/:]+)(?::(\d+))?(\/.*)?$/.exec(url);
-  if (!m) throw new Error(`mergewise mod: api_base_url must be http://host:port/path, got ${url}`);
-  return { host: m[1], port: m[2] ? Number(m[2]) : 80, basePath: (m[3] ?? "").replace(/\/+$/, "") };
+  const refused = checkBaseUrl(url);
+  if (refused) throw new Error(refused);
+  const m = /^http:\/\/(\[::1\]|[^/:]+)(?::(\d+))?(\/.*)?$/.exec(url);
+  const host = m[1] === "[::1]" ? "::1" : m[1];
+  return { host, port: m[2] ? Number(m[2]) : 80, basePath: (m[3] ?? "").replace(/\/+$/, "") };
 }
 
 /** Reconnect delay: 5 s, doubling, at most 60 s. */

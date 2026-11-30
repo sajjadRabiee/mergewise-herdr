@@ -1,5 +1,6 @@
 // Pure: the API client (over an injected fetch) and palette action → request plans.
 // Imports nothing from Herdr, so `node --test` can load it.
+import { checkBaseUrl } from "./config.js";
 
 /** An error from the mergewise API: `{error: {code, message}}`, or a transport failure (status 0). */
 export class ApiError extends Error {
@@ -18,6 +19,11 @@ export const refSegment = (ref) => encodeURIComponent(ref);
 export function readToken(text) {
   const token = text == null ? "" : String(text).trim();
   return token || null;
+}
+
+/** A usable token is one line of printable ASCII: no spaces, CR/LF or other control characters. */
+export function isUsableToken(token) {
+  return typeof token === "string" && /^[\x21-\x7e]{1,4096}$/.test(token);
 }
 
 /** The dashboard to open: the mod config's URL overrides the one the service reports. */
@@ -80,6 +86,8 @@ export function planAction(action, { state, selectedRef, config }) {
 
 /** A small client for `/api/v1`. `fetch` is Herdr's (or a fake): `{status, ok, text()}`. */
 export function createClient({ baseUrl, token, fetch }) {
+  const refused = checkBaseUrl(baseUrl);
+  if (refused) throw new Error(refused);
   async function send(method, path, body) {
     const headers = { Authorization: `Bearer ${token}`, Accept: "application/json" };
     const options = { method, headers };

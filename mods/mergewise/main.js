@@ -19,8 +19,8 @@ import {
   theme,
   window,
 } from "herdr";
-import { mergeConfig, once, parseConfigText, resolveTokenFile } from "./config.js";
-import { ApiError, createClient, planAction, readToken } from "./api.js";
+import { checkBaseUrl, mergeConfig, once, parseConfigText, propsLayer, resolveTokenFile } from "./config.js";
+import { ApiError, createClient, isUsableToken, planAction, readToken } from "./api.js";
 import { keepSelection, toViewModel } from "./viewmodel.js";
 import { nextBackoff } from "./sse.js";
 import { openEventStream } from "./stream.js";
@@ -34,8 +34,8 @@ const noDrag = (el) => el.on_mouse_down("left", (_e, cx) => cx.stop_propagation(
 async function loadConfig(own) {
   const base = parseConfigText(await readTextFile(`${MOD_DIR()}/config.json`));
   const local = parseConfigText(await readTextFile(`${MOD_DIR()}/config.local.json`));
-  const { view, review_id, overlay, ...rest } = own ?? {};
-  return mergeConfig(base, local, rest);
+  // Props may tune the panel but never choose the service or the token file (see propsLayer).
+  return mergeConfig(base, local, propsLayer(own));
 }
 
 async function readEnv() {
@@ -101,14 +101,24 @@ export default class Mergewise extends View {
 
   async connectOnce() {
     this.config = await loadConfig(props());
+    this.client = null;
+    this.token = null;
+    const refused = checkBaseUrl(this.config.api_base_url);
+    if (refused) {
+      this.error = { code: "bad-config", message: refused };
+      return;
+    }
     this.tokenFile = resolveTokenFile(this.config, await this.env(), home());
     const token = readToken(await readTextFile(this.tokenFile).catch(() => null));
-    this.token = token;
     if (!token) {
-      this.client = null;
       this.error = { code: "no-token", message: "" };
       return;
     }
+    if (!isUsableToken(token)) {
+      this.error = { code: "bad-token", message: "" };
+      return;
+    }
+    this.token = token;
     this.client = createClient({ baseUrl: this.config.api_base_url, token, fetch });
   }
 

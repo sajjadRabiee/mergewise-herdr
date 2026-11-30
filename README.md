@@ -99,7 +99,11 @@ Example, for the development stub on another port:
 { "api_base_url": "http://127.0.0.1:8777/api/v1", "token_file": "~/tmp/dev-token" }
 ```
 
-A layout block can pass the same keys as `props`.
+A layout block's `props` may set only `poll_s` and `dashboard_url`. The service URL and the token file come only
+from `config.json` and `config.local.json`, so a layout someone shares cannot send your token elsewhere. The
+service URL must be plain `http://` to `127.0.0.1`, `localhost` or `[::1]`, because mergewise listens only there;
+anything else is refused with a message in the panel. The token file must hold one line without spaces or control
+characters.
 
 ## How it stays up to date
 
