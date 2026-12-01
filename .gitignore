@@ -6,4 +6,5 @@ mods/mergewise/config.local.json
 node_modules/
 .DS_Store
 *.png
+!docs/*.png
 !docs/screenshots/*.png
