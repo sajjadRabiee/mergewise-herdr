@@ -19,9 +19,11 @@ npm test                                     # no dependencies to install
 HERDR_MODS="${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods"
 mkdir -p "$HERDR_MODS" && ln -sfn "$PWD/mods/mergewise" "$HERDR_MODS/mergewise"
 
-# Run the core's development stub on a port of its own, with example data (acme, alice, bob):
-(cd ../mergewise && uv run mergewise dev-stub --port 8777)
 mkdir -p ~/tmp && printf 'dev-token\n' > ~/tmp/dev-token      # the stub takes any token; the mod needs a file
+
+# Run the core's development stub on a port of its own, with example data (acme, alice, bob).
+# It stays in the foreground, so give it a terminal of its own:
+(cd ../mergewise && uv run mergewise dev-stub --port 8777)
 ```
 
 Point the mod at the stub in `mods/mergewise/config.local.json` (git ignores it):
