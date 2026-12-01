@@ -1,0 +1,60 @@
+<!doctype html>
+<!--
+  Source of docs/social-preview.png (1280x640, GitHub's social preview). Regenerate from the repo root with:
+    "<path to Chrome>" --headless --disable-gpu --hide-scrollbars --force-device-scale-factor=1 \
+      --allow-file-access-from-files --window-size=1280,640 --screenshot=docs/social-preview.png \
+      "file://$PWD/docs/social-preview.html"
+    magick docs/social-preview.png -strip docs/social-preview.png
+  The screenshot is the development stub's example data (acme, bob) only.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>mergewise for Herdr</title>
+<style>
+  :root {
+    --slate-1: #26323e;
+    --slate-2: #121920;
+    --ink: #e8edf2;
+    --muted: #93a1b0;
+    --highlight: #eec835;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1280px; height: 640px; overflow: hidden; }
+  body {
+    background: linear-gradient(135deg, var(--slate-1), var(--slate-2));
+    color: var(--ink);
+    font-family: -apple-system, "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    position: relative;
+  }
+  .text { position: absolute; left: 88px; top: 0; bottom: 0; width: 600px; display: flex; flex-direction: column; justify-content: center; }
+  .icon { width: 132px; height: 132px; margin: 0 0 22px -14px; }
+  h1 { font-size: 60px; font-weight: 750; letter-spacing: -1.5px; white-space: nowrap; line-height: 1.05; }
+  .pitch { margin-top: 26px; font-size: 31px; line-height: 1.4; font-weight: 500; }
+  .mark {
+    color: var(--slate-2);
+    background: linear-gradient(transparent 8%, var(--highlight) 8%, var(--highlight) 92%, transparent 92%);
+    padding: 0 6px;
+    border-radius: 4px;
+    -webkit-box-decoration-break: clone;
+  }
+  .meta { margin-top: 30px; font-size: 21px; color: var(--muted); letter-spacing: 0.2px; }
+  .window {
+    position: absolute; right: 80px; top: 104px; width: 460px; height: 432px;
+    border-radius: 14px; overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55), 0 6px 18px rgba(0, 0, 0, 0.35);
+  }
+  .window img { display: block; width: 460px; }
+</style>
+</head>
+<body>
+  <div class="text">
+    <img class="icon" src="icon.png" alt="">
+    <h1>mergewise for Herdr</h1>
+    <p class="pitch">Watch your code reviews, and start new ones, <span class="mark">without leaving Herdr.</span></p>
+    <p class="meta">GitLab MRs · GitHub PRs · a local service · MIT</p>
+  </div>
+  <div class="window"><img src="screenshots/panel-review-changes.png" alt=""></div>
+</body>
+</html>
